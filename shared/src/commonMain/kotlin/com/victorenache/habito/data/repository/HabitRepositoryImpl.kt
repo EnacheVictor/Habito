@@ -1,0 +1,94 @@
+package com.victorenache.habito.data.repository
+
+import com.victorenache.habito.data.local.HabitDao
+import com.victorenache.habito.data.local.HabitEntity
+import com.victorenache.habito.data.local.HabitEntryDao
+import com.victorenache.habito.data.local.HabitEntryEntity
+import com.victorenache.habito.domain.model.Habit
+import com.victorenache.habito.domain.model.HabitEntry
+import com.victorenache.habito.domain.repository.HabitRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/**
+ * Room-backed implementation of [HabitRepository].
+ * Translates between Room entities and clean domain models.
+ */
+class HabitRepositoryImpl(
+    private val habitDao: HabitDao,
+    private val entryDao: HabitEntryDao
+) : HabitRepository {
+
+    // --- Habits ---
+
+    override fun observeHabits(): Flow<List<Habit>> =
+        habitDao.observeAll().map { entities ->
+            entities.map { it.toDomain() }
+        }
+
+    override fun observeHabit(habitId: Long): Flow<Habit?> =
+        habitDao.observeById(habitId).map { it?.toDomain() }
+
+    override suspend fun createHabit(habit: Habit): Long =
+        habitDao.insertHabit(habit.toEntity())
+
+    override suspend fun updateHabit(habit: Habit) =
+        habitDao.updateHabit(habit.toEntity())
+
+    override suspend fun deleteHabit(habit: Habit) =
+        habitDao.deleteHabit(habit.toEntity())
+
+    // --- Entries ---
+
+    override fun observeEntries(habitId: Long): Flow<List<HabitEntry>> =
+        entryDao.observeForHabitEntry(habitId).map { entities ->
+            entities.map { it.toDomain() }
+        }
+
+    override suspend fun checkInToday(habitId: Long, epochDay: Long) {
+        val existing = entryDao.getForDayEntry(habitId, epochDay)
+        if (existing == null) {
+            // First completion today: create an entry with count = 1.
+            entryDao.upsertEntry(
+                HabitEntryEntity(habitId = habitId, epochDay = epochDay, count = 1)
+            )
+        } else {
+            // Already done today: increment the count.
+            entryDao.upsertEntry(existing.copy(count = existing.count + 1))
+        }
+    }
+
+    override suspend fun undoToday(habitId: Long, epochDay: Long) {
+        val existing = entryDao.getForDayEntry(habitId, epochDay)
+        if (existing != null) {
+            entryDao.deleteEntry(existing)
+        }
+    }
+}
+
+// --- Mapping helpers (entity <-> domain) ---
+
+private fun HabitEntity.toDomain(): Habit = Habit(
+    id = id,
+    name = name,
+    colorHex = colorHex,
+    frequencyType = frequencyType,
+    targetCount = targetCount,
+    createdAt = createdAt
+)
+
+private fun Habit.toEntity(): HabitEntity = HabitEntity(
+    id = id,
+    name = name,
+    colorHex = colorHex,
+    frequencyType = frequencyType,
+    targetCount = targetCount,
+    createdAt = createdAt
+)
+
+private fun HabitEntryEntity.toDomain(): HabitEntry = HabitEntry(
+    id = id,
+    habitId = habitId,
+    epochDay = epochDay,
+    count = count
+)
