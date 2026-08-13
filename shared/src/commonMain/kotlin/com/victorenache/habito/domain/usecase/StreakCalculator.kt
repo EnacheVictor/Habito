@@ -48,4 +48,51 @@ class StreakCalculator {
         }
         return streak
     }
+
+    /**
+     * The epoch day on which the week containing [epochDay] starts.
+     *
+     * [weekStartsOn] uses ISO weekday numbers: 1 = Monday ... 7 = Sunday.
+     * Epoch day 0 (1970-01-01) was a Thursday, which anchors the arithmetic.
+     */
+
+    fun startOfWeek(epochDay: Long, weekStartsOn: Int = 1): Long {
+        // ISO weekday of the given day: 1 = Monday ... 7 = Sunday.
+        val weekday = ((epochDay + 3).mod(7L) + 1).toInt()
+        // How many days back to reach the start of the week.
+        val daysSinceStart = (weekday - weekStartsOn + 7) % 7
+        return epochDay - daysSinceStart
+    }
+
+    /**
+     * Number of consecutive weeks where the weekly target was met,
+     * counting back from the week containing [today].
+     *
+     * The current week doesn't break the streak while it's still in progress.
+     */
+    fun currentWeeklyStreak(
+        habit: Habit,
+        entries: List<HabitEntry>,
+        today: Long,
+        weekStartsOn: Int = 1
+    ): Int {
+        // Total completions per week.
+        val countByWeek = entries
+            .groupBy { startOfWeek(it.epochDay, weekStartsOn) }
+            .mapValues { (_, weekEntries) -> weekEntries.sumOf { it.count } }
+
+        val thisWeek = startOfWeek(today, weekStartsOn)
+        val isThisWeekMet = (countByWeek[thisWeek] ?: 0) >= habit.targetCount
+
+        // The current week is still in progress, so only count it if already met.
+        val startWeek = if (isThisWeekMet) thisWeek else thisWeek - 7
+
+        var streak = 0
+        var week = startWeek
+        while ((countByWeek[week] ?: 0) >= habit.targetCount) {
+            streak++
+            week -= 7
+        }
+        return streak
+    }
 }

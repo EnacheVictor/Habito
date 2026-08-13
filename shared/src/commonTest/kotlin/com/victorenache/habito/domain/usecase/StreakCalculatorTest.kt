@@ -130,4 +130,57 @@ class StreakCalculatorTest {
         )
         assertEquals(0, result)
     }
+    @Test
+    fun `start of week returns Monday by default`() {
+        // Epoch day 0 is Thursday 1970-01-01, so its week starts on day -3.
+        assertEquals(-3L, calculator.startOfWeek(0))
+        // Day 4 is Monday 1970-01-05.
+        assertEquals(4L, calculator.startOfWeek(4))
+        assertEquals(4L, calculator.startOfWeek(10)) // Sunday of the same week
+    }
+
+    @Test
+    fun `weekly streak counts weeks that met the target`() {
+        val entries = listOf(
+            // Week starting day 4: four completions.
+            entryOn(4, 1), entryOn(5, 1), entryOn(7, 1), entryOn(9, 1),
+            // Week starting day 11: four completions.
+            entryOn(11, 1), entryOn(12, 1), entryOn(14, 1), entryOn(16, 1)
+        )
+        val result = calculator.currentWeeklyStreak(
+            habit(HabitFrequencyType.TIMES_PER_WEEK, target = 4),
+            entries,
+            today = 17 // still in the week starting day 11
+        )
+        assertEquals(2, result)
+    }
+
+    @Test
+    fun `weekly streak breaks on a week below target`() {
+        val entries = listOf(
+            entryOn(4, 1), entryOn(5, 1), entryOn(7, 1), entryOn(9, 1), // 4 -> met
+            entryOn(11, 1), entryOn(12, 1),                              // 2 -> missed
+            entryOn(18, 1), entryOn(19, 1), entryOn(21, 1), entryOn(23, 1) // 4 -> met
+        )
+        val result = calculator.currentWeeklyStreak(
+            habit(HabitFrequencyType.TIMES_PER_WEEK, target = 4),
+            entries,
+            today = 24
+        )
+        assertEquals(1, result) // only the most recent week counts
+    }
+
+    @Test
+    fun `current week in progress does not break weekly streak`() {
+        val entries = listOf(
+            entryOn(4, 1), entryOn(5, 1), entryOn(7, 1), entryOn(9, 1), // last week met
+            entryOn(11, 1)                                               // this week: 1 of 4
+        )
+        val result = calculator.currentWeeklyStreak(
+            habit(HabitFrequencyType.TIMES_PER_WEEK, target = 4),
+            entries,
+            today = 12
+        )
+        assertEquals(1, result)
+    }
 }
