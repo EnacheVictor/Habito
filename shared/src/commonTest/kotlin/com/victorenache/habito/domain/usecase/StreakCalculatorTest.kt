@@ -6,6 +6,7 @@ import com.victorenache.habito.domain.model.HabitFrequencyType
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 class StreakCalculatorTest {
 
@@ -31,6 +32,10 @@ class StreakCalculatorTest {
         epochDay = 100L,
         count = count,
         timestamp = 0L
+    )
+
+    private fun entryOn(day: Long, count: Int) = HabitEntry(
+        id = day, habitId = 1, epochDay = day, count = count, timestamp = 0L
     )
 
     @Test
@@ -76,5 +81,53 @@ class StreakCalculatorTest {
             entry(count = 6)
         )
         assertTrue(result)
+    }
+
+    @Test
+    fun `daily streak counts consecutive complete days`() {
+        val entries = listOf(
+            entryOn(day = 98, count = 1),
+            entryOn(day = 99, count = 1),
+            entryOn(day = 100, count = 1)
+        )
+        val result = calculator.currentDailyStreak(
+            habit(HabitFrequencyType.DAILY), entries, today = 100
+        )
+        assertEquals(3, result)
+    }
+
+    @Test
+    fun `daily streak stops at a missed day`() {
+        val entries = listOf(
+            entryOn(day = 97, count = 1),
+            // day 98 missed
+            entryOn(day = 99, count = 1),
+            entryOn(day = 100, count = 1)
+        )
+        val result = calculator.currentDailyStreak(
+            habit(HabitFrequencyType.DAILY), entries, today = 100
+        )
+        assertEquals(2, result)
+    }
+
+    @Test
+    fun `streak survives when today is not done yet`() {
+        val entries = listOf(
+            entryOn(day = 98, count = 1),
+            entryOn(day = 99, count = 1)
+            // today (100) not done yet
+        )
+        val result = calculator.currentDailyStreak(
+            habit(HabitFrequencyType.DAILY), entries, today = 100
+        )
+        assertEquals(2, result)
+    }
+
+    @Test
+    fun `no entries means no streak`() {
+        val result = calculator.currentDailyStreak(
+            habit(HabitFrequencyType.DAILY), emptyList(), today = 100
+        )
+        assertEquals(0, result)
     }
 }

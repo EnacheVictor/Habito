@@ -23,4 +23,29 @@ class StreakCalculator {
             HabitFrequencyType.SPECIFIC_DAYS -> entry.count >= 1
         }
     }
+
+    /**
+     * Number of consecutive complete days, counting back from [today].
+     *
+     * If today isn't complete yet, the streak isn't broken — counting starts
+     * from yesterday, since the user still has time today.
+     */
+    fun currentDailyStreak(
+        habit: Habit,
+        entries: List<HabitEntry>,
+        today: Long
+    ): Int {
+        val byDay = entries.associateBy { it.epochDay }
+
+        // Decide where to start counting.
+        val startDay = if (isDayComplete(habit, byDay[today])) today else today - 1
+
+        var streak = 0
+        var day = startDay
+        while (isDayComplete(habit, byDay[day])) {
+            streak++
+            day--
+        }
+        return streak
+    }
 }
