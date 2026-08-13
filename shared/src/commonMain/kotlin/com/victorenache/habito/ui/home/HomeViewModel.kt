@@ -52,16 +52,19 @@ class HomeViewModel(
                                     completedDays = entryLists[index]
                                         .filter { streakCalculator.isDayComplete(habit, it) }
                                         .map { it.epochDay }
-                                        .toSet()
+                                        .toSet(),
+                                    createdEpochDay = habit.createdAt / 86_400_000L
                                 )
-                            }
+                            }.sortedBy { it.stats.isCompletedToday }
                         }
                     }
                 }
                 .collect { habitsWithStats ->
                     _uiState.value = HomeUiState(
+                        todayLabel = formatToday(),
                         isLoading = false,
-                        habits = habitsWithStats
+                        habits = habitsWithStats,
+                        today = todayEpochDay()
                     )
                 }
         }
@@ -79,4 +82,11 @@ class HomeViewModel(
 
     private fun todayEpochDay(): Long =
         Clock.System.todayIn(TimeZone.currentSystemDefault()).toEpochDays()
+
+    private fun formatToday(): String {
+        val date = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val weekday = date.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
+        val month = date.month.name.lowercase().replaceFirstChar { it.uppercase() }
+        return "$weekday, $month ${date.dayOfMonth}"
+    }
 }

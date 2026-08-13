@@ -9,14 +9,19 @@ import com.victorenache.habito.domain.model.HabitStats
 data class HabitWithStats(
     val habit: Habit,
     val stats: HabitStats,
-    val completedDays: Set<Long> = emptySet()
+    val completedDays: Set<Long> = emptySet(),
+    val createdEpochDay: Long = 0
 )
 
 /**
  * Everything the home screen needs to render.
  */
 data class HomeUiState(
+    val todayLabel: String = "",
     val isLoading: Boolean = true,
     val habits: List<HabitWithStats> = emptyList(),
     val today: Long = 0
-)
+){
+    val completedCount: Int get() = habits.count { it.stats.isCompletedToday }
+    val totalCount: Int get() = habits.size
+}

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -14,23 +15,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private const val RIBBON_DAYS = 14
+private const val MAX_RIBBON_DAYS = 14
 
 /**
- * The habit's recent history as a strip of day segments.
- * Filled where the day was completed, hollow for today while it's still open.
+ * The habit's history so far, one segment per day since it was created,
+ * capped at [MAX_RIBBON_DAYS]. Grows with the habit instead of showing
+ * empty slots from day one.
  */
 @Composable
 fun ConsistencyRibbon(
     completedDays: Set<Long>,
     today: Long,
+    createdEpochDay: Long,
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    val firstDay = today - (RIBBON_DAYS - 1)
+    val daysAlive = (today - createdEpochDay + 1).coerceIn(1, MAX_RIBBON_DAYS.toLong()).toInt()
+    val firstDay = today - (daysAlive - 1)
+    val isFull = daysAlive == MAX_RIBBON_DAYS
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = if (isFull) modifier.fillMaxWidth() else modifier,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         for (day in firstDay..today) {
@@ -39,22 +44,15 @@ fun ConsistencyRibbon(
 
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .then(if (isFull) Modifier.weight(1f) else Modifier.width(18.dp))
                     .height(14.dp)
                     .then(
                         when {
-                            isDone -> Modifier.background(
-                                color = color,
-                                shape = RoundedCornerShape(2.dp)
-                            )
-                            isToday -> Modifier.border(
-                                width = 1.dp,
-                                color = color,
-                                shape = RoundedCornerShape(2.dp)
-                            )
+                            isDone -> Modifier.background(color, RoundedCornerShape(3.dp))
+                            isToday -> Modifier.border(1.dp, color, RoundedCornerShape(3.dp))
                             else -> Modifier.background(
-                                color = MaterialTheme.colorScheme.outline,
-                                shape = RoundedCornerShape(2.dp)
+                                MaterialTheme.colorScheme.outline,
+                                RoundedCornerShape(3.dp)
                             )
                         }
                     )
