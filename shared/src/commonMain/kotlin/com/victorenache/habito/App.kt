@@ -12,10 +12,11 @@ import com.victorenache.habito.ui.AddHabitRoute
 import com.victorenache.habito.ui.HomeRoute
 import com.victorenache.habito.ui.addHabitScreen.AddHabitScreen
 import com.victorenache.habito.ui.home.HomeScreen
+import com.victorenache.habito.ui.theme.HabitoTheme
 
 @Composable
 fun App() {
-    MaterialTheme {
+    HabitoTheme  {
         Surface(modifier = Modifier.fillMaxSize()) {
             val navController = rememberNavController()
 
