@@ -8,5 +8,6 @@ data class HabitEntry(
     val id: Long,
     val habitId: Long,
     val epochDay: Long,
-    val count: Int
+    val count: Int,
+    val timestamp: Long
 )

@@ -19,8 +19,13 @@ interface HabitDao {
     @Delete
     suspend fun deleteHabit(habit: HabitEntity)
 
-    @Query("SELECT * FROM habits ORDER BY createdAt DESC")
+    /** Observe active (non-archived) habits, newest first. */
+    @Query("SELECT * FROM habits WHERE isArchived = 0 ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<HabitEntity>>
+
+    /** Observe archived habits, for a restore/manage screen. */
+    @Query("SELECT * FROM habits WHERE isArchived = 1 ORDER BY createdAt DESC")
+    fun observeArchived(): Flow<List<HabitEntity>>
 
     @Query("SELECT * FROM habits WHERE id = :habitId ")
     fun observeById(habitId: Long): Flow<HabitEntity?>

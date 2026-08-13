@@ -35,5 +35,8 @@ data class HabitEntryEntity(
 
     val epochDay: Long,
 
-    val count: Int
+    val count: Int,
+
+    // Exact moment of the check-in (epoch milliseconds), for time-of-day badges.
+    val timestamp: Long
 )

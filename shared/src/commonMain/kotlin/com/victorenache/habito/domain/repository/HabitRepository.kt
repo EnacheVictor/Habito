@@ -23,8 +23,12 @@ interface HabitRepository {
     fun observeEntries(habitId: Long): Flow<List<HabitEntry>>
 
     /** Record one more completion for a habit today (creates or increments). */
-    suspend fun checkInToday(habitId: Long, epochDay: Long)
-
+    suspend fun checkInToday(habitId: Long, epochDay: Long, timestamp: Long)
     /** Remove today's check-in entirely. */
     suspend fun undoToday(habitId: Long, epochDay: Long)
+
+    fun observeArchivedHabits(): Flow<List<Habit>>
+
+    /** Archive or restore a habit. */
+    suspend fun setArchived(habit: Habit, archived: Boolean)
 }

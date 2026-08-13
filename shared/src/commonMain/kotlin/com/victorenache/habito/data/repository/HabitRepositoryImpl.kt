@@ -45,15 +45,18 @@ class HabitRepositoryImpl(
             entities.map { it.toDomain() }
         }
 
-    override suspend fun checkInToday(habitId: Long, epochDay: Long) {
+    override suspend fun checkInToday(habitId: Long, epochDay: Long, timestamp: Long) {
         val existing = entryDao.getForDayEntry(habitId, epochDay)
         if (existing == null) {
-            // First completion today: create an entry with count = 1.
             entryDao.upsertEntry(
-                HabitEntryEntity(habitId = habitId, epochDay = epochDay, count = 1)
+                HabitEntryEntity(
+                    habitId = habitId,
+                    epochDay = epochDay,
+                    count = 1,
+                    timestamp = timestamp
+                )
             )
         } else {
-            // Already done today: increment the count.
             entryDao.upsertEntry(existing.copy(count = existing.count + 1))
         }
     }
@@ -64,6 +67,14 @@ class HabitRepositoryImpl(
             entryDao.deleteEntry(existing)
         }
     }
+
+    override fun observeArchivedHabits(): Flow<List<Habit>> =
+        habitDao.observeArchived().map { entities ->
+            entities.map { it.toDomain() }
+        }
+
+    override suspend fun setArchived(habit: Habit, archived: Boolean) =
+        habitDao.updateHabit(habit.copy(isArchived = archived).toEntity())
 }
 
 // --- Mapping helpers (entity <-> domain) ---
@@ -71,18 +82,30 @@ class HabitRepositoryImpl(
 private fun HabitEntity.toDomain(): Habit = Habit(
     id = id,
     name = name,
+    icon = icon,
     colorHex = colorHex,
     frequencyType = frequencyType,
     targetCount = targetCount,
+    targetDays = targetDays,
+    reminderEnabled = reminderEnabled,
+    reminderTimes = reminderTimes,
+    streakProtectionEnabled = streakProtectionEnabled,
+    isArchived = isArchived,
     createdAt = createdAt
 )
 
 private fun Habit.toEntity(): HabitEntity = HabitEntity(
     id = id,
     name = name,
+    icon = icon,
     colorHex = colorHex,
     frequencyType = frequencyType,
     targetCount = targetCount,
+    targetDays = targetDays,
+    reminderEnabled = reminderEnabled,
+    reminderTimes = reminderTimes,
+    streakProtectionEnabled = streakProtectionEnabled,
+    isArchived = isArchived,
     createdAt = createdAt
 )
 
@@ -90,5 +113,6 @@ private fun HabitEntryEntity.toDomain(): HabitEntry = HabitEntry(
     id = id,
     habitId = habitId,
     epochDay = epochDay,
-    count = count
+    count = count,
+    timestamp = timestamp
 )
