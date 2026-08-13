@@ -3,6 +3,7 @@ package com.victorenache.habito.domain.usecase
 import com.victorenache.habito.domain.model.Habit
 import com.victorenache.habito.domain.model.HabitEntry
 import com.victorenache.habito.domain.model.HabitFrequencyType
+import com.victorenache.habito.domain.model.HabitStats
 
 /**
  * Pure business logic for streaks and progress.
@@ -160,5 +161,71 @@ class StreakCalculator {
             }
         }
         return longest
+    }
+
+    /**
+     * Everything the UI needs about a habit's progress, in one pass.
+     * Picks the right streak algorithm for the habit's frequency type.
+     */
+    fun calculate(
+        habit: Habit,
+        entries: List<HabitEntry>,
+        today: Long,
+        weekStartsOn: Int = 1
+    ): HabitStats {
+        val byDay = entries.associateBy { it.epochDay }
+        val todayEntry = byDay[today]
+
+        val currentStreak = when (habit.frequencyType) {
+            HabitFrequencyType.DAILY,
+            HabitFrequencyType.TIMES_PER_DAY ->
+                currentDailyStreak(habit, entries, today)
+
+            HabitFrequencyType.TIMES_PER_WEEK ->
+                currentWeeklyStreak(habit, entries, today, weekStartsOn)
+
+            HabitFrequencyType.SPECIFIC_DAYS ->
+                currentScheduledStreak(habit, entries, today)
+        }
+
+        val (progress, target) = when (habit.frequencyType) {
+            HabitFrequencyType.TIMES_PER_WEEK -> {
+                val weekStart = startOfWeek(today, weekStartsOn)
+                val doneThisWeek = entries
+                    .filter { startOfWeek(it.epochDay, weekStartsOn) == weekStart }
+                    .sumOf { it.count }
+                doneThisWeek to habit.targetCount
+            }
+
+            HabitFrequencyType.TIMES_PER_DAY ->
+                (todayEntry?.count ?: 0) to habit.targetCount
+
+            else ->
+                (if (todayEntry != null) 1 else 0) to 1
+        }
+
+        return HabitStats(
+            currentStreak = currentStreak,
+            longestStreak = longestDailyStreak(habit, entries),
+            isCompletedToday = isDayComplete(habit, todayEntry),
+            currentProgress = progress,
+            targetProgress = target,
+            completionRate = completionRate(habit, entries, today)
+        )
+    }
+
+    /**
+     * Share of days completed since the habit was created, 0.0 to 1.0.
+     */
+    fun completionRate(habit: Habit, entries: List<HabitEntry>, today: Long): Float {
+        if (entries.isEmpty()) return 0f
+
+        val byDay = entries.associateBy { it.epochDay }
+        val firstDay = entries.minOf { it.epochDay }
+        val totalDays = (today - firstDay + 1).toInt()
+        if (totalDays <= 0) return 0f
+
+        val completedDays = (firstDay..today).count { isDayComplete(habit, byDay[it]) }
+        return completedDays.toFloat() / totalDays
     }
 }

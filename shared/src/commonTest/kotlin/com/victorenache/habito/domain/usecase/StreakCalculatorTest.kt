@@ -231,4 +231,52 @@ class StreakCalculatorTest {
         )
         assertEquals(0, result)
     }
+
+    @Test
+    fun `calculate returns daily stats`() {
+        val entries = listOf(entryOn(99, 1), entryOn(100, 1))
+        val stats = calculator.calculate(
+            habit(HabitFrequencyType.DAILY), entries, today = 100
+        )
+        assertEquals(2, stats.currentStreak)
+        assertTrue(stats.isCompletedToday)
+        assertEquals(1, stats.currentProgress)
+        assertEquals(1, stats.targetProgress)
+    }
+
+    @Test
+    fun `calculate reports partial progress for times per day`() {
+        val entries = listOf(entryOn(100, 2))
+        val stats = calculator.calculate(
+            habit(HabitFrequencyType.TIMES_PER_DAY, target = 4),
+            entries,
+            today = 100
+        )
+        assertEquals(2, stats.currentProgress)
+        assertEquals(4, stats.targetProgress)
+        assertFalse(stats.isCompletedToday)
+    }
+
+    @Test
+    fun `calculate reports weekly progress`() {
+        // Week starting day 4 (Monday); today is day 7.
+        val entries = listOf(entryOn(4, 1), entryOn(5, 1), entryOn(6, 1))
+        val stats = calculator.calculate(
+            habit(HabitFrequencyType.TIMES_PER_WEEK, target = 4),
+            entries,
+            today = 7
+        )
+        assertEquals(3, stats.currentProgress)
+        assertEquals(4, stats.targetProgress)
+    }
+
+    @Test
+    fun `completion rate is the share of complete days`() {
+        // Days 1 to 4, two of them complete.
+        val entries = listOf(entryOn(1, 1), entryOn(3, 1))
+        val rate = calculator.completionRate(
+            habit(HabitFrequencyType.DAILY), entries, today = 4
+        )
+        assertEquals(0.5f, rate)
+    }
 }
