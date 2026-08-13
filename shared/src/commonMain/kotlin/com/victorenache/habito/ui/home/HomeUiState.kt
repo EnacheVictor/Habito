@@ -1,0 +1,20 @@
+package com.victorenache.habito.ui.home
+
+import com.victorenache.habito.domain.model.Habit
+import com.victorenache.habito.domain.model.HabitStats
+
+/**
+ * A habit together with its computed progress, ready to display.
+ */
+data class HabitWithStats(
+    val habit: Habit,
+    val stats: HabitStats
+)
+
+/**
+ * Everything the home screen needs to render.
+ */
+data class HomeUiState(
+    val isLoading: Boolean = true,
+    val habits: List<HabitWithStats> = emptyList()
+)
