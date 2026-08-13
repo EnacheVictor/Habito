@@ -183,4 +183,52 @@ class StreakCalculatorTest {
         )
         assertEquals(1, result)
     }
+
+    @Test
+    fun `scheduled streak skips days that are not scheduled`() {
+        // Monday=1, Wednesday=3, Friday=5. Day 4 is a Monday.
+        val monWedFri = habit(HabitFrequencyType.SPECIFIC_DAYS)
+            .copy(targetDays = listOf(1, 3, 5))
+        val entries = listOf(
+            entryOn(4, 1),  // Monday
+            entryOn(6, 1),  // Wednesday
+            entryOn(8, 1)   // Friday
+        )
+        val result = calculator.currentScheduledStreak(monWedFri, entries, today = 8)
+        assertEquals(3, result)
+    }
+
+    @Test
+    fun `scheduled streak breaks on a missed scheduled day`() {
+        val monWedFri = habit(HabitFrequencyType.SPECIFIC_DAYS)
+            .copy(targetDays = listOf(1, 3, 5))
+        val entries = listOf(
+            entryOn(4, 1),  // Monday, done
+            // Wednesday (6) missed
+            entryOn(8, 1)   // Friday, done
+        )
+        val result = calculator.currentScheduledStreak(monWedFri, entries, today = 8)
+        assertEquals(1, result)
+    }
+
+    @Test
+    fun `longest streak finds the best run in history`() {
+        val entries = listOf(
+            entryOn(1, 1), entryOn(2, 1),                    // run of 2
+            entryOn(5, 1), entryOn(6, 1), entryOn(7, 1),     // run of 3
+            entryOn(10, 1)                                    // run of 1
+        )
+        val result = calculator.longestDailyStreak(
+            habit(HabitFrequencyType.DAILY), entries
+        )
+        assertEquals(3, result)
+    }
+
+    @Test
+    fun `longest streak is zero without entries`() {
+        val result = calculator.longestDailyStreak(
+            habit(HabitFrequencyType.DAILY), emptyList()
+        )
+        assertEquals(0, result)
+    }
 }

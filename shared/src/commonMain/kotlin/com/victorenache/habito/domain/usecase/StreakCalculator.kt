@@ -57,9 +57,7 @@ class StreakCalculator {
      */
 
     fun startOfWeek(epochDay: Long, weekStartsOn: Int = 1): Long {
-        // ISO weekday of the given day: 1 = Monday ... 7 = Sunday.
-        val weekday = ((epochDay + 3).mod(7L) + 1).toInt()
-        // How many days back to reach the start of the week.
+        val weekday = weekdayOf(epochDay)
         val daysSinceStart = (weekday - weekStartsOn + 7) % 7
         return epochDay - daysSinceStart
     }
@@ -94,5 +92,73 @@ class StreakCalculator {
             week -= 7
         }
         return streak
+    }
+
+    /** ISO weekday for an epoch day: 1 = Monday ... 7 = Sunday. */
+    fun weekdayOf(epochDay: Long): Int =
+        ((epochDay + 3).mod(7L) + 1).toInt()
+
+    /**
+     * Number of consecutive scheduled days completed, counting back from [today].
+     * Days that aren't scheduled are skipped, not treated as misses.
+     */
+    fun currentScheduledStreak(
+        habit: Habit,
+        entries: List<HabitEntry>,
+        today: Long
+    ): Int {
+        if (habit.targetDays.isEmpty()) return 0
+
+        val byDay = entries.associateBy { it.epochDay }
+
+        // Today is still in progress: if it's scheduled but not done, start yesterday.
+        val todayIsScheduled = weekdayOf(today) in habit.targetDays
+        val startDay = if (todayIsScheduled && !isDayComplete(habit, byDay[today])) {
+            today - 1
+        } else {
+            today
+        }
+
+        var streak = 0
+        var day = startDay
+        // Stop after a full week without a scheduled day, as a safety bound.
+        var skipped = 0
+
+        while (skipped < 7) {
+            if (weekdayOf(day) in habit.targetDays) {
+                if (!isDayComplete(habit, byDay[day])) break
+                streak++
+                skipped = 0
+            } else {
+                skipped++
+            }
+            day--
+        }
+        return streak
+    }
+
+    /**
+     * The longest run of complete days in the habit's history.
+     * Only meaningful for day-based habits (DAILY, TIMES_PER_DAY).
+     */
+    fun longestDailyStreak(habit: Habit, entries: List<HabitEntry>): Int {
+        if (entries.isEmpty()) return 0
+
+        val byDay = entries.associateBy { it.epochDay }
+        val firstDay = entries.minOf { it.epochDay }
+        val lastDay = entries.maxOf { it.epochDay }
+
+        var longest = 0
+        var current = 0
+
+        for (day in firstDay..lastDay) {
+            if (isDayComplete(habit, byDay[day])) {
+                current++
+                if (current > longest) longest = current
+            } else {
+                current = 0
+            }
+        }
+        return longest
     }
 }
