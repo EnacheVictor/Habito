@@ -48,7 +48,11 @@ class HomeViewModel(
                                         habit = habit,
                                         entries = entryLists[index],
                                         today = todayEpochDay()
-                                    )
+                                    ),
+                                    completedDays = entryLists[index]
+                                        .filter { streakCalculator.isDayComplete(habit, it) }
+                                        .map { it.epochDay }
+                                        .toSet()
                                 )
                             }
                         }

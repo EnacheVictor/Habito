@@ -7,8 +7,8 @@ import com.victorenache.habito.domain.model.HabitFrequencyType
  */
 data class AddHabitUiState(
     val name: String = "",
-    val icon: String = "✅",
-    val colorHex: String = "#4CAF50",
+    val icon: String = "🎯",
+    val colorHex: String = "#5DCAA5",
     val frequencyType: HabitFrequencyType = HabitFrequencyType.DAILY,
     val targetCount: Int = 1,
     val isSaved: Boolean = false

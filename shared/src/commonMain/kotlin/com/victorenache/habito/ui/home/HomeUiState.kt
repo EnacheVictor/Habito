@@ -8,7 +8,8 @@ import com.victorenache.habito.domain.model.HabitStats
  */
 data class HabitWithStats(
     val habit: Habit,
-    val stats: HabitStats
+    val stats: HabitStats,
+    val completedDays: Set<Long> = emptySet()
 )
 
 /**
@@ -16,5 +17,6 @@ data class HabitWithStats(
  */
 data class HomeUiState(
     val isLoading: Boolean = true,
-    val habits: List<HabitWithStats> = emptyList()
+    val habits: List<HabitWithStats> = emptyList(),
+    val today: Long = 0
 )

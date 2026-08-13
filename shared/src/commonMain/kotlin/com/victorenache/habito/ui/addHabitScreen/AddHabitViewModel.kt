@@ -56,4 +56,8 @@ class AddHabitViewModel(
             _uiState.update { it.copy(isSaved = true) }
         }
     }
+
+    fun onColorChange(value: String) {
+        _uiState.update { it.copy(colorHex = value) }
+    }
 }
