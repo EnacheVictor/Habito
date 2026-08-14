@@ -40,11 +40,13 @@ import com.victorenache.habito.ui.theme.HabitColors
 import com.victorenache.habito.ui.theme.HabitIcons
 import com.victorenache.habito.ui.theme.parseHexColor
 import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 
 @Composable
 fun AddHabitScreen(
+    habitId: Long?,
     onDone: () -> Unit,
-    viewModel: AddHabitViewModel = koinViewModel()
+    viewModel: AddHabitViewModel = koinViewModel { parametersOf(habitId) }
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -81,7 +83,7 @@ private fun AddHabitContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("New habit", style = MaterialTheme.typography.titleMedium) },
+                title = { Text(if (state.isEditing) "Edit habit" else "New habit", style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Text("←") }
                 }
@@ -193,7 +195,7 @@ private fun AddHabitContent(
                 enabled = state.canSave,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Create habit")
+                Text(if (state.isEditing) "Save changes" else "Create habit")
             }
         }
     }

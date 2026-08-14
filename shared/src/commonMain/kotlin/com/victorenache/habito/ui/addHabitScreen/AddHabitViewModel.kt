@@ -8,16 +8,38 @@ import com.victorenache.habito.domain.repository.HabitRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
 class AddHabitViewModel(
-    private val repository: HabitRepository
+    private val repository: HabitRepository,
+    private val habitId: Long?
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AddHabitUiState())
     val uiState: StateFlow<AddHabitUiState> = _uiState.asStateFlow()
+
+    init {
+        if (habitId != null) loadHabit(habitId)
+    }
+
+    private fun loadHabit(id: Long) {
+        viewModelScope.launch {
+            val habit = repository.observeHabit(id).first() ?: return@launch
+            _uiState.update {
+                it.copy(
+                    name = habit.name,
+                    icon = habit.icon,
+                    colorHex = habit.colorHex,
+                    frequencyType = habit.frequencyType,
+                    targetCount = habit.targetCount,
+                    isEditing = true
+                )
+            }
+        }
+    }
 
     fun onNameChange(value: String) {
         _uiState.update { it.copy(name = value) }
@@ -42,17 +64,31 @@ class AddHabitViewModel(
         if (!state.canSave) return
 
         viewModelScope.launch {
-            repository.createHabit(
-                Habit(
-                    id = 0,
-                    name = state.name.trim(),
-                    icon = state.icon,
-                    colorHex = state.colorHex,
-                    frequencyType = state.frequencyType,
-                    targetCount = state.targetCount,
-                    createdAt = Clock.System.now().toEpochMilliseconds()
+            if (habitId == null) {
+                repository.createHabit(
+                    Habit(
+                        id = 0,
+                        name = state.name.trim(),
+                        icon = state.icon,
+                        colorHex = state.colorHex,
+                        frequencyType = state.frequencyType,
+                        targetCount = state.targetCount,
+                        createdAt = Clock.System.now().toEpochMilliseconds()
+                    )
                 )
-            )
+            } else {
+                // Keep the original creation date — it anchors streaks and the ribbon.
+                val existing = repository.observeHabit(habitId).first() ?: return@launch
+                repository.updateHabit(
+                    existing.copy(
+                        name = state.name.trim(),
+                        icon = state.icon,
+                        colorHex = state.colorHex,
+                        frequencyType = state.frequencyType,
+                        targetCount = state.targetCount
+                    )
+                )
+            }
             _uiState.update { it.copy(isSaved = true) }
         }
     }

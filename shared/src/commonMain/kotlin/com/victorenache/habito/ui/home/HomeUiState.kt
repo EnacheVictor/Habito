@@ -20,7 +20,9 @@ data class HomeUiState(
     val todayLabel: String = "",
     val isLoading: Boolean = true,
     val habits: List<HabitWithStats> = emptyList(),
-    val today: Long = 0
+    val today: Long = 0,
+    val selectedHabit: Habit? = null,
+    val habitPendingDelete: Habit? = null
 ){
     val completedCount: Int get() = habits.count { it.stats.isCompletedToday }
     val totalCount: Int get() = habits.size

@@ -11,7 +11,8 @@ data class AddHabitUiState(
     val colorHex: String = "#5DCAA5",
     val frequencyType: HabitFrequencyType = HabitFrequencyType.DAILY,
     val targetCount: Int = 1,
-    val isSaved: Boolean = false
+    val isSaved: Boolean = false,
+    val isEditing: Boolean = false
 ) {
     /** The form can only be submitted with a non-blank name. */
     val canSave: Boolean get() = name.isNotBlank()

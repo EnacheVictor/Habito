@@ -7,4 +7,4 @@ import kotlinx.serialization.Serializable
 object HomeRoute
 
 @Serializable
-object AddHabitRoute
+data class AddHabitRoute(val habitId: Long? = null)

@@ -3,6 +3,7 @@ package com.victorenache.habito.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,12 +20,12 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -34,6 +35,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.victorenache.habito.domain.model.Habit
+import com.victorenache.habito.ui.components.HabitActionSheet
 import com.victorenache.habito.ui.components.ProgressRing
 import com.victorenache.habito.ui.components.TodayHeader
 import com.victorenache.habito.ui.theme.parseHexColor
@@ -41,7 +44,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun HomeScreen(
-    onAddHabit: () -> Unit,
+    onOpenHabitForm: (Long?) -> Unit,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -49,7 +52,13 @@ fun HomeScreen(
     HomeContent(
         state = state,
         onCheckIn = viewModel::onCheckIn,
-        onAddHabit = onAddHabit
+        onOpenHabitForm = onOpenHabitForm,
+        onLongPress = viewModel::onHabitLongPress,
+        onArchive = viewModel::onArchiveClick,
+        onDelete = viewModel::onDeleteClick,
+        onDismissSheet = viewModel::onDismissSheet,
+        onConfirmDelete = viewModel::onConfirmDelete,
+        onCancelDelete = viewModel::onCancelDelete
     )
 }
 
@@ -57,65 +66,103 @@ fun HomeScreen(
 private fun HomeContent(
     state: HomeUiState,
     onCheckIn: (Long) -> Unit,
-    onAddHabit: () -> Unit
+    onOpenHabitForm: (Long?) -> Unit,
+    onLongPress: (Habit) -> Unit,
+    onArchive: (Habit) -> Unit,
+    onDelete: (Habit) -> Unit,
+    onDismissSheet: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit
 ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(16.dp)
-        ) {
-            TodayHeader(
-                dateLabel = state.todayLabel,
-                habits = state.habits,
-                modifier = Modifier.padding(bottom = 24.dp)
-            )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .padding(16.dp)
+    ) {
+        TodayHeader(
+            dateLabel = state.todayLabel,
+            habits = state.habits,
+            modifier = Modifier.padding(bottom = 24.dp)
+        )
 
-            when {
-                state.isLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
+        when {
+            state.isLoading -> {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator()
                 }
+            }
 
-                state.habits.isEmpty() -> {
-                    Column {
-                        Text(
-                            text = "Start with one habit you want to keep.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 24.dp)
+            state.habits.isEmpty() -> {
+                Column {
+                    Text(
+                        text = "Start with one habit you want to keep.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 24.dp)
+                    )
+                    AddHabitRow(onClick = { onOpenHabitForm(null) })
+                }
+            }
+
+            else -> {
+                LazyColumn {
+                    items(state.habits, key = { it.habit.id }) { item ->
+                        HabitRow(
+                            item = item,
+                            today = state.today,
+                            onCheckIn = { onCheckIn(item.habit.id) },
+                            onLongPress = { onLongPress(item.habit) }
                         )
-                        AddHabitRow(onClick = onAddHabit)
                     }
-                }
-
-                else -> {
-                    LazyColumn {
-                        items(state.habits, key = { it.habit.id }) { item ->
-                            HabitRow(
-                                item = item,
-                                today = state.today,
-                                onCheckIn = { onCheckIn(item.habit.id) }
-                            )
-                        }
-                        item {
-                            AddHabitRow(onClick = onAddHabit)
-                        }
+                    item {
+                        AddHabitRow(onClick = { onOpenHabitForm(null) })
                     }
                 }
             }
         }
+    }
+
+    state.selectedHabit?.let { habit ->
+        HabitActionSheet(
+            habit = habit,
+            onEdit = {
+                onDismissSheet()
+                onOpenHabitForm(habit.id)
+            },
+            onArchive = { onArchive(habit) },
+            onDelete = { onDelete(habit) },
+            onDismiss = onDismissSheet
+        )
+    }
+
+    state.habitPendingDelete?.let { habit ->
+        AlertDialog(
+            onDismissRequest = onCancelDelete,
+            title = { Text("Delete ${habit.name}?") },
+            text = { Text("This removes the habit and all its history.") },
+            confirmButton = {
+                TextButton(onClick = onConfirmDelete) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = onCancelDelete) { Text("Cancel") }
+            },
+            containerColor = MaterialTheme.colorScheme.surface
+        )
+    }
 }
 
 @Composable
 private fun HabitRow(
     item: HabitWithStats,
     today: Long,
-    onCheckIn: () -> Unit
+    onCheckIn: () -> Unit,
+    onLongPress: () -> Unit
 ) {
     val habitColor = parseHexColor(item.habit.colorHex)
     val isDone = item.stats.isCompletedToday
@@ -126,6 +173,10 @@ private fun HabitRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .combinedClickable(
+                    onClick = { /* detail screen, later */ },
+                    onLongClick = onLongPress
+                )
                 .alpha(if (isDone) 0.4f else 1f)
                 .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,

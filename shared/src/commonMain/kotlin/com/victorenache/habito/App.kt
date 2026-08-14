@@ -1,13 +1,13 @@
 package com.victorenache.habito
 
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.victorenache.habito.ui.AddHabitRoute
 import com.victorenache.habito.ui.HomeRoute
 import com.victorenache.habito.ui.addHabitScreen.AddHabitScreen
@@ -26,12 +26,14 @@ fun App() {
             ) {
                 composable<HomeRoute> {
                     HomeScreen(
-                        onAddHabit = { navController.navigate(AddHabitRoute) }
+                        onOpenHabitForm = { id -> navController.navigate(AddHabitRoute(id)) }
                     )
                 }
 
-                composable<AddHabitRoute> {
+                composable<AddHabitRoute> { backStackEntry ->
+                    val route: AddHabitRoute = backStackEntry.toRoute()
                     AddHabitScreen(
+                        habitId = route.habitId,
                         onDone = { navController.popBackStack() }
                     )
                 }

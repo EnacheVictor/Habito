@@ -2,6 +2,7 @@ package com.victorenache.habito.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.victorenache.habito.domain.model.Habit
 import com.victorenache.habito.domain.repository.HabitRepository
 import com.victorenache.habito.domain.usecase.StreakCalculator
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -11,6 +12,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.todayIn
@@ -60,12 +62,14 @@ class HomeViewModel(
                     }
                 }
                 .collect { habitsWithStats ->
-                    _uiState.value = HomeUiState(
-                        todayLabel = formatToday(),
-                        isLoading = false,
-                        habits = habitsWithStats,
-                        today = todayEpochDay()
-                    )
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            habits = habitsWithStats,
+                            today = todayEpochDay(),
+                            todayLabel = formatToday()
+                        )
+                    }
                 }
         }
     }
@@ -88,5 +92,36 @@ class HomeViewModel(
         val weekday = date.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
         val month = date.month.name.lowercase().replaceFirstChar { it.uppercase() }
         return "$weekday, $month ${date.dayOfMonth}"
+    }
+
+    fun onHabitLongPress(habit: Habit) {
+        _uiState.update { it.copy(selectedHabit = habit) }
+    }
+
+    fun onDismissSheet() {
+        _uiState.update { it.copy(selectedHabit = null) }
+    }
+
+    fun onArchiveClick(habit: Habit) {
+        viewModelScope.launch {
+            repository.setArchived(habit, archived = true)
+            _uiState.update { it.copy(selectedHabit = null) }
+        }
+    }
+
+    fun onDeleteClick(habit: Habit) {
+        _uiState.update { it.copy(selectedHabit = null, habitPendingDelete = habit) }
+    }
+
+    fun onConfirmDelete() {
+        val habit = _uiState.value.habitPendingDelete ?: return
+        viewModelScope.launch {
+            repository.deleteHabit(habit)
+            _uiState.update { it.copy(habitPendingDelete = null) }
+        }
+    }
+
+    fun onCancelDelete() {
+        _uiState.update { it.copy(habitPendingDelete = null) }
     }
 }

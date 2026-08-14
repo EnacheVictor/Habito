@@ -23,5 +23,4 @@ val sharedModule = module {
     // the Room-backed implementation is what actually gets created.
     single<HabitRepository> { HabitRepositoryImpl(get(), get()) }
     factory { HomeViewModel(get(), get()) }
-    factory { AddHabitViewModel(get()) }
-}
+    factory { (habitId: Long?) -> AddHabitViewModel(get(), habitId) }}
