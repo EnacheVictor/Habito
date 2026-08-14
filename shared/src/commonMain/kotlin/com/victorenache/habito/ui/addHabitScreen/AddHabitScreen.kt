@@ -37,13 +37,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victorenache.habito.domain.model.HabitFrequencyType
+import com.victorenache.habito.ui.components.BackChevron
 import com.victorenache.habito.ui.theme.HabitColors
 import com.victorenache.habito.ui.theme.HabitIcons
 import com.victorenache.habito.ui.theme.parseHexColor
@@ -396,35 +395,4 @@ private fun previewSubtitle(state: AddHabitUiState): String = when (state.freque
     HabitFrequencyType.TIMES_PER_DAY -> "${state.targetCount}× per day"
     HabitFrequencyType.TIMES_PER_WEEK -> "${state.targetCount}× per week"
     HabitFrequencyType.SPECIFIC_DAYS -> "On selected days"
-}
-
-@Composable
-private fun BackChevron(onClick: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.onBackground
-    Box(
-        modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
-            val w = size.width
-            val h = size.height
-            drawLine(
-                color = ink,
-                start = Offset(w * 0.62f, h * 0.15f),
-                end = Offset(w * 0.28f, h * 0.5f),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-            drawLine(
-                color = ink,
-                start = Offset(w * 0.28f, h * 0.5f),
-                end = Offset(w * 0.62f, h * 0.85f),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-    }
 }

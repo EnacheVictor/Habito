@@ -5,6 +5,7 @@ import com.victorenache.habito.data.repository.HabitRepositoryImpl
 import com.victorenache.habito.domain.repository.HabitRepository
 import com.victorenache.habito.domain.usecase.StreakCalculator
 import com.victorenache.habito.ui.addHabitScreen.AddHabitViewModel
+import com.victorenache.habito.ui.details.HabitDetailViewModel
 import com.victorenache.habito.ui.home.HomeViewModel
 import org.koin.dsl.module
 
@@ -23,4 +24,7 @@ val sharedModule = module {
     // the Room-backed implementation is what actually gets created.
     single<HabitRepository> { HabitRepositoryImpl(get(), get()) }
     factory { HomeViewModel(get(), get()) }
-    factory { (habitId: Long?) -> AddHabitViewModel(get(), habitId) }}
+    factory { (habitId: Long?) -> AddHabitViewModel(get(), habitId) }
+    factory { (habitId: Long) -> HabitDetailViewModel(get(), get(), habitId) }
+
+}

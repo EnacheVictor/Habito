@@ -8,3 +8,6 @@ object HomeRoute
 
 @Serializable
 data class AddHabitRoute(val habitId: Long? = null)
+
+@Serializable
+data class HabitDetailRoute(val habitId: Long)

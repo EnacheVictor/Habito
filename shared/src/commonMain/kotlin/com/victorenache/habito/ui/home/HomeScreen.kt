@@ -47,6 +47,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun HomeScreen(
     onOpenHabitForm: (Long?) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,6 +56,7 @@ fun HomeScreen(
         state = state,
         onCheckIn = viewModel::onCheckIn,
         onOpenHabitForm = onOpenHabitForm,
+        onOpenHabitDetail =  onOpenHabitDetail,
         onLongPress = viewModel::onHabitLongPress,
         onArchive = viewModel::onArchiveClick,
         onDelete = viewModel::onDeleteClick,
@@ -69,6 +71,7 @@ private fun HomeContent(
     state: HomeUiState,
     onCheckIn: (Long) -> Unit,
     onOpenHabitForm: (Long?) -> Unit,
+    onOpenHabitDetail: (Long) -> Unit,
     onLongPress: (Habit) -> Unit,
     onArchive: (Habit) -> Unit,
     onDelete: (Habit) -> Unit,
@@ -115,9 +118,9 @@ private fun HomeContent(
                     items(state.habits, key = { it.habit.id }) { item ->
                         HabitRow(
                             item = item,
-                            today = state.today,
                             onCheckIn = { onCheckIn(item.habit.id) },
-                            onLongPress = { onLongPress(item.habit) }
+                            onLongPress = { onLongPress(item.habit) },
+                            onOpenDetail = onOpenHabitDetail
                         )
                     }
                     item {
@@ -163,10 +166,10 @@ private fun HomeContent(
 @Composable
 private fun HabitRow(
     item: HabitWithStats,
-    today: Long,
     onCheckIn: () -> Unit,
-    onLongPress: () -> Unit
-) {
+    onLongPress: () -> Unit,
+    onOpenDetail: (Long) -> Unit
+    ) {
     val habitColor = parseHexColor(item.habit.colorHex)
     val isDone = item.stats.isCompletedToday
     val accent = if (isDone) MaterialTheme.colorScheme.outline else habitColor
@@ -177,7 +180,7 @@ private fun HabitRow(
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
             .combinedClickable(
-                onClick = { /* detail screen, later */ },
+                onClick = { onOpenDetail(item.habit.id) },
                 onLongClick = onLongPress
             )
             .height(IntrinsicSize.Min),
