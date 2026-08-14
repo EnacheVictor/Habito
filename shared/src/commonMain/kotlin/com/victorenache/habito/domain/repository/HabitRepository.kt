@@ -31,4 +31,7 @@ interface HabitRepository {
 
     /** Archive or restore a habit. */
     suspend fun setArchived(habit: Habit, archived: Boolean)
+
+    /** Set the exact count for a habit on a given day. Zero removes the entry. */
+    suspend fun setCount(habitId: Long, epochDay: Long, count: Int, timestamp: Long)
 }

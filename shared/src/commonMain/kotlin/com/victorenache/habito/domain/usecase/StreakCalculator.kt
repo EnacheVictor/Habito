@@ -4,6 +4,7 @@ import com.victorenache.habito.domain.model.Habit
 import com.victorenache.habito.domain.model.HabitEntry
 import com.victorenache.habito.domain.model.HabitFrequencyType
 import com.victorenache.habito.domain.model.HabitStats
+import com.victorenache.habito.domain.model.StreakUnit
 
 /**
  * Pure business logic for streaks and progress.
@@ -163,6 +164,36 @@ class StreakCalculator {
         return longest
     }
 
+    /** The longest run of weeks that met the weekly target. */
+    fun longestWeeklyStreak(
+        habit: Habit,
+        entries: List<HabitEntry>,
+        weekStartsOn: Int = 1
+    ): Int {
+        if (entries.isEmpty()) return 0
+
+        val countByWeek = entries
+            .groupBy { startOfWeek(it.epochDay, weekStartsOn) }
+            .mapValues { (_, weekEntries) -> weekEntries.sumOf { it.count } }
+
+        val firstWeek = countByWeek.keys.min()
+        val lastWeek = countByWeek.keys.max()
+
+        var longest = 0
+        var current = 0
+        var week = firstWeek
+        while (week <= lastWeek) {
+            if ((countByWeek[week] ?: 0) >= habit.targetCount) {
+                current++
+                if (current > longest) longest = current
+            } else {
+                current = 0
+            }
+            week += 7
+        }
+        return longest
+    }
+
     /**
      * Everything the UI needs about a habit's progress, in one pass.
      * Picks the right streak algorithm for the habit's frequency type.
@@ -206,11 +237,20 @@ class StreakCalculator {
 
         return HabitStats(
             currentStreak = currentStreak,
-            longestStreak = longestDailyStreak(habit, entries),
-            isCompletedToday = isDayComplete(habit, todayEntry),
+            longestStreak = when (habit.frequencyType) {
+                HabitFrequencyType.TIMES_PER_WEEK ->
+                    longestWeeklyStreak(habit, entries, weekStartsOn)
+                else ->
+                    longestDailyStreak(habit, entries)
+            },            isCompletedToday = isDayComplete(habit, todayEntry),
             currentProgress = progress,
             targetProgress = target,
-            completionRate = completionRate(habit, entries, today)
+            completionRate = completionRate(habit, entries, today),
+            streakUnit = if (habit.frequencyType == HabitFrequencyType.TIMES_PER_WEEK) {
+                StreakUnit.WEEK
+            } else {
+                StreakUnit.DAY
+            }
         )
     }
 

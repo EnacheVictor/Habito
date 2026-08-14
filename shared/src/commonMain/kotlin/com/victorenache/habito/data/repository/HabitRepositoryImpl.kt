@@ -75,6 +75,28 @@ class HabitRepositoryImpl(
 
     override suspend fun setArchived(habit: Habit, archived: Boolean) =
         habitDao.updateHabit(habit.copy(isArchived = archived).toEntity())
+
+    override suspend fun setCount(
+        habitId: Long,
+        epochDay: Long,
+        count: Int,
+        timestamp: Long
+    ) {
+        val existing = entryDao.getForDayEntry(habitId, epochDay)
+        when {
+            count <= 0 && existing != null -> entryDao.deleteEntry(existing)
+            count <= 0 -> Unit
+            existing == null -> entryDao.upsertEntry(
+                HabitEntryEntity(
+                    habitId = habitId,
+                    epochDay = epochDay,
+                    count = count,
+                    timestamp = timestamp
+                )
+            )
+            else -> entryDao.upsertEntry(existing.copy(count = count))
+        }
+    }
 }
 
 // --- Mapping helpers (entity <-> domain) ---

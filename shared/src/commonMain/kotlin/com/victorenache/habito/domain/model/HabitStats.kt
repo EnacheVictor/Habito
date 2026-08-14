@@ -11,5 +11,8 @@ data class HabitStats(
     val currentProgress: Int,
     val targetProgress: Int,
     // Share of expected completions actually done, 0.0 to 1.0.
-    val completionRate: Float
+    val completionRate: Float,
+    val streakUnit: StreakUnit = StreakUnit.DAY
 )
+
+enum class StreakUnit { DAY, WEEK }

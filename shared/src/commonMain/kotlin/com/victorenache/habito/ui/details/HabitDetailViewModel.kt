@@ -93,4 +93,31 @@ class HabitDetailViewModel(
     fun onNextMonth() {
         _visibleMonth.update { it.plus(1, DateTimeUnit.MONTH) }
     }
+
+    fun onDayClick(epochDay: Long) {
+        val state = _uiState.value
+        val habit = state.habit ?: return
+        if (epochDay > state.today) return
+
+        val current = state.entries.firstOrNull { it.epochDay == epochDay }?.count ?: 0
+
+        val next = when {
+            // Weekly habits count distinct days, so a day is on or off.
+            habit.frequencyType == HabitFrequencyType.TIMES_PER_WEEK -> {
+                if (current >= 1) 0 else 1
+            }
+            habit.targetCount <= 1 -> if (current >= 1) 0 else 1
+            current >= habit.targetCount -> 0
+            else -> current + 1
+        }
+
+        viewModelScope.launch {
+            repository.setCount(
+                habitId = habit.id,
+                epochDay = epochDay,
+                count = next,
+                timestamp = Clock.System.now().toEpochMilliseconds()
+            )
+        }
+    }
 }

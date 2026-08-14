@@ -30,7 +30,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victorenache.habito.domain.model.Habit
 import com.victorenache.habito.domain.model.HabitEntry
+import com.victorenache.habito.domain.model.HabitFrequencyType
 import com.victorenache.habito.domain.model.HabitStats
+import com.victorenache.habito.domain.model.StreakUnit
 import com.victorenache.habito.ui.components.BackChevron
 import com.victorenache.habito.ui.theme.parseHexColor
 import org.koin.compose.viewmodel.koinViewModel
@@ -69,11 +71,12 @@ fun HabitDetailScreen(
                 monthStart = visibleMonth,
                 today = state.today,
                 countByDay = state.entries.associate { it.epochDay to it.count },
-                targetPerDay = habit.targetCount,
+                targetPerDay = if (habit.frequencyType == HabitFrequencyType.TIMES_PER_WEEK) 1
+                else habit.targetCount,
                 color = parseHexColor(habit.colorHex),
                 onPrevMonth = viewModel::onPrevMonth,
                 onNextMonth = viewModel::onNextMonth,
-                onDayClick = { /* editing, next step */ }
+                onDayClick = viewModel::onDayClick
             )
             Spacer(Modifier.height(10.dp))
             StatsRow(
@@ -144,13 +147,19 @@ private fun StreakCards(stats: HabitStats, color: Color) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         StatCard(
             value = stats.currentStreak.toString(),
-            label = "current streak",
+            label = when (stats.streakUnit) {
+                StreakUnit.WEEK -> "current weekly streak"
+                StreakUnit.DAY -> "current daily streak"
+            },
             valueColor = color,
             modifier = Modifier.weight(1f)
         )
         StatCard(
             value = stats.longestStreak.toString(),
-            label = "best streak",
+            label = when (stats.streakUnit) {
+                StreakUnit.WEEK -> "best weekly streak"
+                StreakUnit.DAY -> "best daily streak"
+            },
             valueColor = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.weight(1f)
         )

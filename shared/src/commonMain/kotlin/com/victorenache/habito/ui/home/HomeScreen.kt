@@ -257,13 +257,7 @@ private fun subtitleFor(item: HabitWithStats): String {
         HabitFrequencyType.TIMES_PER_WEEK -> "${item.habit.targetCount}× per week"
         HabitFrequencyType.SPECIFIC_DAYS -> "On selected days"
     }
-    val streak = item.stats.currentStreak
-    return if (streak > 0) {
-        val unit = if (streak == 1) "day" else "days"
-        "$frequency · $streak $unit"
-    } else {
-        frequency
-    }
+    return frequency
 }
 
 
