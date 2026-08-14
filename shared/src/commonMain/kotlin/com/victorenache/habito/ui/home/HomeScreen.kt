@@ -1,28 +1,30 @@
 package com.victorenache.habito.ui.home
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -30,12 +32,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victorenache.habito.domain.model.Habit
+import com.victorenache.habito.domain.model.HabitFrequencyType
 import com.victorenache.habito.ui.components.HabitActionSheet
 import com.victorenache.habito.ui.components.ProgressRing
 import com.victorenache.habito.ui.components.TodayHeader
@@ -109,7 +111,7 @@ private fun HomeContent(
             }
 
             else -> {
-                LazyColumn {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(state.habits, key = { it.habit.id }) { item ->
                         HabitRow(
                             item = item,
@@ -157,6 +159,7 @@ private fun HomeContent(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HabitRow(
     item: HabitWithStats,
@@ -166,131 +169,142 @@ private fun HabitRow(
 ) {
     val habitColor = parseHexColor(item.habit.colorHex)
     val isDone = item.stats.isCompletedToday
+    val accent = if (isDone) MaterialTheme.colorScheme.outline else habitColor
 
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .combinedClickable(
+                onClick = { /* detail screen, later */ },
+                onLongClick = onLongPress
+            )
+            .height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Color spine: the habit's identity, on the card itself.
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .fillMaxHeight()
+                .background(accent)
+        )
 
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(
-                    onClick = { /* detail screen, later */ },
-                    onLongClick = onLongPress
-                )
-                .alpha(if (isDone) 0.4f else 1f)
-                .padding(vertical = 14.dp),
+                .weight(1f)
+                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Icon tile, tinted with the habit's own colour.
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .background(
-                        color = habitColor.copy(alpha = 0.18f),
-                        shape = RoundedCornerShape(10.dp)
-                    ),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accent.copy(alpha = if (isDone) 0.10f else 0.20f)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(text = item.habit.icon, fontSize = 19.sp)
             }
 
             Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Text(
-                        text = item.habit.name,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        text = progressLabel(item),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(Modifier.height(7.dp))
-
-                ConsistencyRibbon(
-                    completedDays = item.completedDays,
-                    today = today,
-                    createdEpochDay = item.createdEpochDay,
-                    color = habitColor
+                Text(
+                    text = item.habit.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onBackground
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = subtitleFor(item),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            // The target to hit, not a labelled button.
-            ProgressRing(
-                progress = item.stats.currentProgress,
-                target = item.stats.targetProgress,
-                color = habitColor,
-                isDone = isDone,
-                onClick = onCheckIn
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (!isDone) {
+                    Text(
+                        text = "${item.stats.currentProgress}/${item.stats.targetProgress}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = habitColor
+                    )
+                }
+                ProgressRing(
+                    progress = item.stats.currentProgress,
+                    target = item.stats.targetProgress,
+                    color = habitColor,
+                    isDone = isDone,
+                    onClick = onCheckIn
+                )
+            }
         }
     }
 }
 
-
-@Composable
-private fun EmptyState() {
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "No habits yet.\nAdd your first one to get started.",
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center
-        )
+/** e.g. "4× per week" or "Every day · 12 day streak" */
+private fun subtitleFor(item: HabitWithStats): String {
+    val frequency = when (item.habit.frequencyType) {
+        HabitFrequencyType.DAILY -> "Every day"
+        HabitFrequencyType.TIMES_PER_DAY -> "${item.habit.targetCount}× per day"
+        HabitFrequencyType.TIMES_PER_WEEK -> "${item.habit.targetCount}× per week"
+        HabitFrequencyType.SPECIFIC_DAYS -> "On selected days"
+    }
+    val streak = item.stats.currentStreak
+    return if (streak > 0) {
+        val unit = if (streak == 1) "day" else "days"
+        "$frequency · $streak $unit"
+    } else {
+        frequency
     }
 }
 
-/** e.g. "3 of 4" for counted habits, "31 days" for a running streak. */
-private fun progressLabel(item: HabitWithStats): String = when {
-    item.stats.isCompletedToday && item.stats.currentStreak > 0 -> {
-        val n = item.stats.currentStreak
-        if (n == 1) "1 day" else "$n days"
-    }
-    else ->
-        "${item.stats.currentProgress} of ${item.stats.targetProgress}"
-}
 
 @Composable
 private fun AddHabitRow(onClick: () -> Unit) {
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(onClick = onClick)
+            .height(IntrinsicSize.Min),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Empty spine keeps this row aligned with the habit cards.
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.outline)
+        )
 
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(vertical = 14.dp),
+                .weight(1f)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outline,
-                        shape = RoundedCornerShape(10.dp)
-                    ),
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = "+",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
             Text(
-                text = "New habit",
+                text = "Add a habit",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

@@ -1,6 +1,7 @@
 package com.victorenache.habito
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,7 +18,9 @@ import com.victorenache.habito.ui.theme.HabitoTheme
 @Composable
 fun App() {
     HabitoTheme  {
-        Surface(modifier = Modifier.fillMaxSize()) {
+        Surface(modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
             val navController = rememberNavController()
 
             NavHost(
