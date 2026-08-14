@@ -1,6 +1,8 @@
 package com.victorenache.habito.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,17 +59,6 @@ private fun HomeContent(
     onCheckIn: (Long) -> Unit,
     onAddHabit: () -> Unit
 ) {
-    Scaffold(
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddHabit,
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onBackground
-            ) {
-                Text("+", style = MaterialTheme.typography.titleMedium)
-            }
-        }
-    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -90,7 +81,17 @@ private fun HomeContent(
                     }
                 }
 
-                state.habits.isEmpty() -> EmptyState()
+                state.habits.isEmpty() -> {
+                    Column {
+                        Text(
+                            text = "Start with one habit you want to keep.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 24.dp)
+                        )
+                        AddHabitRow(onClick = onAddHabit)
+                    }
+                }
 
                 else -> {
                     LazyColumn {
@@ -101,11 +102,13 @@ private fun HomeContent(
                                 onCheckIn = { onCheckIn(item.habit.id) }
                             )
                         }
+                        item {
+                            AddHabitRow(onClick = onAddHabit)
+                        }
                     }
                 }
             }
         }
-    }
 }
 
 @Composable
@@ -203,4 +206,43 @@ private fun progressLabel(item: HabitWithStats): String = when {
     }
     else ->
         "${item.stats.currentProgress} of ${item.stats.targetProgress}"
+}
+
+@Composable
+private fun AddHabitRow(onClick: () -> Unit) {
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                        shape = RoundedCornerShape(10.dp)
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "+",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Text(
+                text = "New habit",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
