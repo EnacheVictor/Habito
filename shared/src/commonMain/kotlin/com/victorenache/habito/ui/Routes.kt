@@ -11,3 +11,12 @@ data class AddHabitRoute(val habitId: Long? = null)
 
 @Serializable
 data class HabitDetailRoute(val habitId: Long)
+
+@Serializable
+object StatsRoute
+
+@Serializable
+object AchievementsRoute
+
+@Serializable
+object SettingsRoute

@@ -13,3 +13,5 @@ val InkMuted = Color(0xFF94A3B8)    // secondary text
 val InkFaint = Color(0xFF64748B)    // captions, disabled
 
 val Danger = Color(0xFFE24B4A)      // at-risk states only
+
+val Accent = Color(0xFF22C55E)  // system accent: active nav, primary actions only
