@@ -13,5 +13,7 @@ data class HabitDetailUiState(
     // Which month the calendar is showing, as the epoch day of its first day.
     val visibleMonthStart: Long = 0,
     val weekDone: Int = 0,
-    val weekTarget: Int = 0
+    val weekTarget: Int = 0,
+    /** ISO weekday the user's week starts on (1 = Monday). */
+    val weekStartsOn: Int = 1
 )

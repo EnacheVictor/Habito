@@ -1,79 +1,90 @@
 package com.victorenache.habito.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.victorenache.habito.ui.home.HabitWithStats
-import com.victorenache.habito.ui.theme.parseHexColor
+import androidx.compose.ui.unit.sp
+import com.victorenache.habito.ui.theme.Ink
+import com.victorenache.habito.ui.theme.InkMuted
+import com.victorenache.habito.ui.theme.asNumbers
+import habito.shared.generated.resources.Res
+import habito.shared.generated.resources.settings
+import org.jetbrains.compose.resources.painterResource
 
 /**
- * Date, today's completion count, and one segment per habit.
+ * The date with the settings gear, today's count ("2 / 5", the total dimmed)
+ * and one short sentence about where the day stands.
  */
 @Composable
 fun TodayHeader(
     dateLabel: String,
-    habits: List<HabitWithStats>,
+    done: Int,
+    total: Int,
+    headline: String,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val done = habits.count { it.stats.isCompletedToday }
-
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = dateLabel,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
         Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(top = 4.dp)
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = done.toString(),
-                style = MaterialTheme.typography.displaySmall
+                text = dateLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = InkMuted,
+                modifier = Modifier.weight(1f)
             )
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onOpenSettings),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(Res.drawable.settings),
+                    contentDescription = "Settings",
+                    tint = InkMuted,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        // No count before the first habit: "0 / 0" says nothing.
+        if (total > 0) {
             Text(
-                text = "of ${habits.size} done today",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 5.dp)
+                text = buildAnnotatedString {
+                    append(done.toString())
+                    withStyle(SpanStyle(color = InkMuted)) { append(" / $total") }
+                },
+                style = MaterialTheme.typography.displaySmall.asNumbers()
+                    .copy(fontSize = 44.sp, lineHeight = 50.sp),
+                color = Ink
             )
         }
 
-        if (habits.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                habits.forEach { item ->
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(4.dp)
-                            .background(
-                                color = if (item.stats.isCompletedToday)
-                                    parseHexColor(item.habit.colorHex)
-                                else MaterialTheme.colorScheme.outline,
-                                shape = RoundedCornerShape(2.dp)
-                            )
-                    )
-                }
-            }
-        }
+        Text(
+            text = headline,
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkMuted,
+            modifier = Modifier.padding(top = if (total > 0) 2.dp else 8.dp)
+        )
     }
 }

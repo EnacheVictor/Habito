@@ -37,6 +37,15 @@ import com.victorenache.habito.ui.components.BackChevron
 import com.victorenache.habito.ui.theme.parseHexColor
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import com.victorenache.habito.ui.theme.asNumbers
+import com.victorenache.habito.ui.components.HabitIconView
+import androidx.compose.material3.Icon
+import com.victorenache.habito.ui.theme.HabitoShapes
+import com.victorenache.habito.ui.theme.InkMuted
+import com.victorenache.habito.ui.theme.SurfaceLow
+import habito.shared.generated.resources.Res
+import habito.shared.generated.resources.ellipsis
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun HabitDetailScreen(
@@ -76,7 +85,8 @@ fun HabitDetailScreen(
                 color = parseHexColor(habit.colorHex),
                 onPrevMonth = viewModel::onPrevMonth,
                 onNextMonth = viewModel::onNextMonth,
-                onDayClick = viewModel::onDayClick
+                onDayClick = viewModel::onDayClick,
+                weekStartsOn = state.weekStartsOn
             )
             Spacer(Modifier.height(10.dp))
             StatsRow(
@@ -109,15 +119,7 @@ private fun DetailTopBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (habit != null) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(parseHexColor(habit.colorHex).copy(alpha = 0.20f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(habit.icon, fontSize = 14.sp)
-                }
+                HabitIconView(key = habit.icon, tint = parseHexColor(habit.colorHex))
                 Spacer(Modifier.size(9.dp))
                 Text(
                     text = habit.name,
@@ -133,10 +135,11 @@ private fun DetailTopBar(
                 .clickable(onClick = onMore),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = "⋯",
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+            Icon(
+                painter = painterResource(Res.drawable.ellipsis),
+                contentDescription = "More",
+                tint = InkMuted,
+                modifier = Modifier.size(22.dp)
             )
         }
     }
@@ -175,13 +178,13 @@ private fun StatCard(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(HabitoShapes.Card)
+            .background(SurfaceLow)
             .padding(16.dp)
     ) {
         Text(
             text = value,
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.displaySmall.asNumbers(),
             color = valueColor
         )
         Spacer(Modifier.height(4.dp))
@@ -203,8 +206,8 @@ private fun StatsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(HabitoShapes.Card)
+            .background(SurfaceLow)
             .padding(16.dp),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -228,7 +231,7 @@ private fun SmallStat(value: String, label: String) {
     Column {
         Text(
             text = value,
-            style = MaterialTheme.typography.titleLarge
+            style = MaterialTheme.typography.titleLarge.asNumbers()
         )
         Spacer(Modifier.height(2.dp))
         Text(

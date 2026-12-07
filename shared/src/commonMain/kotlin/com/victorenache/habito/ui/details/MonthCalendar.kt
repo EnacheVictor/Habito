@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.number
+import com.victorenache.habito.ui.theme.HabitoShapes
 
 /**
  * One month of the habit's history. Cells fill in proportion to how much
@@ -42,17 +43,20 @@ fun MonthCalendar(
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onDayClick: (Long) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** ISO weekday of the first column (1 = Monday, 7 = Sunday). */
+    weekStartsOn: Int = 1
 ) {
     val firstEpochDay = monthStart.toEpochDays()
     val daysInMonth = monthStart.daysInMonth()
-    // Monday = 1 ... Sunday = 7; how many blanks before day one.
-    val leadingBlanks = monthStart.dayOfWeek.isoDayNumber - 1
+    // How many blanks before day one, counted from the first column's weekday.
+    val leadingBlanks = (monthStart.dayOfWeek.isoDayNumber - weekStartsOn + 7) % 7
+    val weekdayLabels = List(7) { WEEKDAY_INITIALS[(weekStartsOn - 1 + it) % 7] }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(HabitoShapes.Card)
             .background(MaterialTheme.colorScheme.surface)
             .padding(14.dp)
     ) {
@@ -72,7 +76,7 @@ fun MonthCalendar(
         Spacer(Modifier.height(12.dp))
 
         Row(modifier = Modifier.fillMaxWidth()) {
-            listOf("M", "T", "W", "T", "F", "S", "S").forEach { label ->
+            weekdayLabels.forEach { label ->
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
@@ -157,11 +161,11 @@ private fun DayCell(
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(HabitoShapes.Small)
             .background(background)
             .then(
                 if (isToday && fraction < 1f)
-                    Modifier.border(1.5.dp, color, RoundedCornerShape(8.dp))
+                    Modifier.border(1.5.dp, color, HabitoShapes.Small)
                 else Modifier
             )
             .clickable(enabled = !isFuture, onClick = onClick),
@@ -201,3 +205,6 @@ private fun LocalDate.daysInMonth(): Int {
     }
     return (nextMonth.toEpochDays() - LocalDate(year, month.number, 1).toEpochDays()).toInt()
 }
+
+/** Monday-first initials, indexed by ISO weekday - 1. */
+private val WEEKDAY_INITIALS = listOf("M", "T", "W", "T", "F", "S", "S")

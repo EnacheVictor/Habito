@@ -20,7 +20,7 @@ fun getDatabaseBuilder(): HabitDatabase {
 }
 
 @OptIn(ExperimentalForeignApi::class)
-private fun documentDirectory(): String {
+internal fun documentDirectory(): String {
     val documentDirectory: NSURL? = NSFileManager.defaultManager.URLForDirectory(
         directory = NSDocumentDirectory,
         inDomain = NSUserDomainMask,

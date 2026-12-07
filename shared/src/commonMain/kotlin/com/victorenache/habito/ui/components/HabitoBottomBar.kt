@@ -23,13 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.victorenache.habito.ui.TopLevelDestination
-import com.victorenache.habito.ui.theme.Accent
+import com.victorenache.habito.ui.theme.Ink
+import com.victorenache.habito.ui.theme.InkMuted
 import habito.shared.generated.resources.Res
 import habito.shared.generated.resources.chart_column
 import habito.shared.generated.resources.house
-import habito.shared.generated.resources.settings
-import habito.shared.generated.resources.trophy
+import habito.shared.generated.resources.sparkles
 import org.jetbrains.compose.resources.painterResource
+import com.victorenache.habito.ui.theme.HabitoShapes
 
 @Composable
 fun HabitoBottomBar(
@@ -46,13 +47,13 @@ fun HabitoBottomBar(
     ) {
         TopLevelDestination.entries.forEach { destination ->
             val selected = destination == current
-            val tint = if (selected) Accent
-            else MaterialTheme.colorScheme.onSurfaceVariant
+            // Neutral on purpose: colour belongs to the habits.
+            val tint = if (selected) Ink else InkMuted
 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(HabitoShapes.Row)
                     .clickable { onSelect(destination) }
                     .padding(vertical = 9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -76,7 +77,6 @@ fun HabitoBottomBar(
 
 private fun iconFor(destination: TopLevelDestination) = when (destination) {
     TopLevelDestination.TODAY -> Res.drawable.house
+    TopLevelDestination.COACH -> Res.drawable.sparkles
     TopLevelDestination.STATS -> Res.drawable.chart_column
-    TopLevelDestination.ACHIEVEMENTS -> Res.drawable.trophy
-    TopLevelDestination.SETTINGS -> Res.drawable.settings
 }

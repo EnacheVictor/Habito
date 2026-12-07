@@ -1,5 +1,15 @@
 package com.victorenache.habito.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,33 +31,49 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victorenache.habito.domain.model.Habit
-import com.victorenache.habito.domain.model.HabitFrequencyType
 import com.victorenache.habito.ui.components.HabitActionSheet
-import com.victorenache.habito.ui.components.ProgressRing
+import com.victorenache.habito.ui.components.HabitIconView
+import com.victorenache.habito.ui.components.HabitRowView
 import com.victorenache.habito.ui.components.TodayHeader
+import com.victorenache.habito.ui.platform.rememberReducedMotion
+import com.victorenache.habito.ui.theme.HabitoShapes
+import com.victorenache.habito.ui.theme.Ink
+import com.victorenache.habito.ui.theme.InkMuted
+import com.victorenache.habito.ui.theme.SurfaceHigh
+import com.victorenache.habito.ui.theme.SurfaceRow
 import com.victorenache.habito.ui.theme.parseHexColor
+import habito.shared.generated.resources.Res
+import habito.shared.generated.resources.check
+import habito.shared.generated.resources.plus
+import org.jetbrains.compose.resources.painterResource
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 fun HomeScreen(
     onOpenHabitForm: (Long?) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -56,13 +82,15 @@ fun HomeScreen(
         state = state,
         onCheckIn = viewModel::onCheckIn,
         onOpenHabitForm = onOpenHabitForm,
-        onOpenHabitDetail =  onOpenHabitDetail,
+        onOpenHabitDetail = onOpenHabitDetail,
+        onOpenSettings = onOpenSettings,
         onLongPress = viewModel::onHabitLongPress,
         onArchive = viewModel::onArchiveClick,
         onDelete = viewModel::onDeleteClick,
         onDismissSheet = viewModel::onDismissSheet,
         onConfirmDelete = viewModel::onConfirmDelete,
-        onCancelDelete = viewModel::onCancelDelete
+        onCancelDelete = viewModel::onCancelDelete,
+        onMilestoneDismiss = viewModel::onMilestoneDismiss
     )
 }
 
@@ -72,63 +100,89 @@ private fun HomeContent(
     onCheckIn: (Long) -> Unit,
     onOpenHabitForm: (Long?) -> Unit,
     onOpenHabitDetail: (Long) -> Unit,
+    onOpenSettings: () -> Unit,
     onLongPress: (Habit) -> Unit,
     onArchive: (Habit) -> Unit,
     onDelete: (Habit) -> Unit,
     onDismissSheet: () -> Unit,
     onConfirmDelete: () -> Unit,
-    onCancelDelete: () -> Unit
+    onCancelDelete: () -> Unit,
+    onMilestoneDismiss: () -> Unit
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(16.dp)
-    ) {
-        TodayHeader(
-            dateLabel = state.todayLabel,
-            habits = state.habits,
-            modifier = Modifier.padding(bottom = 24.dp)
-        )
+    val reducedMotion = rememberReducedMotion()
 
-        when {
-            state.isLoading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
-            }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
+        ) {
+            TodayHeader(
+                dateLabel = state.todayLabel,
+                done = state.completedCount,
+                total = state.totalCount,
+                headline = state.headline,
+                onOpenSettings = onOpenSettings,
+                modifier = Modifier.padding(bottom = 20.dp)
+            )
 
-            state.habits.isEmpty() -> {
-                Column {
-                    Text(
-                        text = "Start with one habit you want to keep.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 24.dp)
-                    )
-                    AddHabitRow(onClick = { onOpenHabitForm(null) })
-                }
-            }
-
-            else -> {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.habits, key = { it.habit.id }) { item ->
-                        HabitRow(
-                            item = item,
-                            onCheckIn = { onCheckIn(item.habit.id) },
-                            onLongPress = { onLongPress(item.habit) },
-                            onOpenDetail = onOpenHabitDetail
-                        )
+            when {
+                state.isLoading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
                     }
-                    item {
-                        AddHabitRow(onClick = { onOpenHabitForm(null) })
+                }
+
+                state.habits.isEmpty() -> {
+                    NewHabitRow(onClick = { onOpenHabitForm(null) })
+                }
+
+                else -> {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.sections.forEach { section ->
+                            item(key = "section-${section.section.name}") {
+                                Text(
+                                    text = section.section.label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = InkMuted,
+                                    modifier = rowMotion(reducedMotion)
+                                        .padding(top = 12.dp, bottom = 2.dp)
+                                )
+                            }
+                            items(section.habits, key = { it.habit.id }) { item ->
+                                HabitRow(
+                                    item = item,
+                                    reducedMotion = reducedMotion,
+                                    onCheckIn = { onCheckIn(item.habit.id) },
+                                    onLongPress = { onLongPress(item.habit) },
+                                    onOpenDetail = { onOpenHabitDetail(item.habit.id) },
+                                    modifier = rowMotion(reducedMotion)
+                                )
+                            }
+                        }
+                        item(key = "new-habit") {
+                            NewHabitRow(
+                                onClick = { onOpenHabitForm(null) },
+                                modifier = rowMotion(reducedMotion)
+                            )
+                        }
                     }
                 }
             }
         }
+
+        MilestoneBanner(
+            message = state.milestone,
+            onDismiss = onMilestoneDismiss,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(16.dp)
+        )
     }
 
     state.selectedHabit?.let { habit ->
@@ -162,149 +216,135 @@ private fun HomeContent(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** Rows slide to their new place when a habit completes; still with reduced motion. */
+private fun LazyItemScope.rowMotion(reducedMotion: Boolean): Modifier =
+    if (reducedMotion) {
+        Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
+    } else {
+        Modifier.animateItem()
+    }
+
+/**
+ * One habit. The row's background fills from the left with the habit colour,
+ * as wide as today's progress (the week's, for weekly habits). Tap opens
+ * Detail, long press the action sheet, and the plus circle checks in.
+ */
 @Composable
 private fun HabitRow(
     item: HabitWithStats,
+    reducedMotion: Boolean,
     onCheckIn: () -> Unit,
     onLongPress: () -> Unit,
-    onOpenDetail: (Long) -> Unit
-    ) {
-    val habitColor = parseHexColor(item.habit.colorHex)
-    val isDone = item.stats.isCompletedToday
-    val accent = if (isDone) MaterialTheme.colorScheme.outline else habitColor
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .combinedClickable(
-                onClick = { onOpenDetail(item.habit.id) },
-                onLongClick = onLongPress
+    onOpenDetail: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptics = LocalHapticFeedback.current
+    HabitRowView(
+        iconKey = item.habit.icon,
+        name = item.habit.name,
+        subtitle = item.subtitle,
+        color = parseHexColor(item.habit.colorHex),
+        fraction = item.fraction,
+        doneToday = item.stats.isCompletedToday,
+        goalMet = TodayPresenter.isGoalMet(item.habit, item.stats),
+        modifier = modifier,
+        reducedMotion = reducedMotion,
+        onClick = onOpenDetail,
+        onLongClick = onLongPress,
+        onCheckIn = {
+            // Light tick for a check-in, a firmer one when it completes the goal.
+            haptics.performHapticFeedback(
+                if (TodayPresenter.checkInCompletes(item.stats)) HapticFeedbackType.Confirm
+                else HapticFeedbackType.TextHandleMove
             )
-            .height(IntrinsicSize.Min),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Color spine: the habit's identity, on the card itself.
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .fillMaxHeight()
-                .background(accent)
-        )
-
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(accent.copy(alpha = if (isDone) 0.10f else 0.20f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(text = item.habit.icon, fontSize = 19.sp)
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = item.habit.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant
-                    else MaterialTheme.colorScheme.onBackground
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = subtitleFor(item),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (!isDone) {
-                    Text(
-                        text = "${item.stats.currentProgress}/${item.stats.targetProgress}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = habitColor
-                    )
-                }
-                ProgressRing(
-                    progress = item.stats.currentProgress,
-                    target = item.stats.targetProgress,
-                    color = habitColor,
-                    isDone = isDone,
-                    onClick = onCheckIn
-                )
-            }
+            onCheckIn()
         }
-    }
+    )
 }
 
-/** e.g. "4× per week" or "Every day · 12 day streak" */
-private fun subtitleFor(item: HabitWithStats): String {
-    val frequency = when (item.habit.frequencyType) {
-        HabitFrequencyType.DAILY -> "Every day"
-        HabitFrequencyType.TIMES_PER_DAY -> "${item.habit.targetCount}× per day"
-        HabitFrequencyType.TIMES_PER_WEEK -> "${item.habit.targetCount}× per week"
-        HabitFrequencyType.SPECIFIC_DAYS -> "On selected days"
-    }
-    return frequency
-}
-
-
+/** A plain text row: no card. */
 @Composable
-private fun AddHabitRow(onClick: () -> Unit) {
+private fun NewHabitRow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .clip(HabitoShapes.Row)
             .clickable(onClick = onClick)
-            .height(IntrinsicSize.Min),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Empty spine keeps this row aligned with the habit cards.
-        Box(
-            modifier = Modifier
-                .width(4.dp)
-                .fillMaxHeight()
-                .background(MaterialTheme.colorScheme.outline)
+        Icon(
+            painter = painterResource(Res.drawable.plus),
+            contentDescription = null,
+            tint = InkMuted,
+            modifier = Modifier.size(21.dp)
         )
+        Text(
+            text = "New habit",
+            style = MaterialTheme.typography.bodyMedium,
+            color = InkMuted
+        )
+    }
+}
 
+/**
+ * A short celebration after the check-in that reaches a streak milestone.
+ * Slides up in the habit's colour and leaves on its own; a tap dismisses it.
+ */
+@Composable
+private fun MilestoneBanner(
+    message: MilestoneMessage?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    // Keep showing the last message while the exit animation runs.
+    val shown = rememberLast(message)
+
+    AnimatedVisibility(
+        visible = message != null,
+        enter = slideInVertically { it / 2 } + fadeIn() + scaleIn(initialScale = 0.92f),
+        exit = slideOutVertically { it / 2 } + fadeOut(),
+        modifier = modifier
+    ) {
+        val current = shown ?: return@AnimatedVisibility
+        val habitColor = parseHexColor(current.colorHex)
+        // Looks like a completed habit row, raised: fully filled, no spine.
         Row(
             modifier = Modifier
-                .weight(1f)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .fillMaxWidth()
+                .clip(HabitoShapes.Row)
+                .background(SurfaceHigh)
+                .background(habitColor.copy(alpha = 0.20f))
+                .clickable(onClick = onDismiss)
+                .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                contentAlignment = Alignment.Center
-            ) {
+            HabitIconView(key = current.iconKey, tint = habitColor)
+            Column {
                 Text(
-                    text = "+",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = current.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = habitColor
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "${current.habitName} · ${current.note}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = InkMuted
                 )
             }
-            Text(
-                text = "Add a habit",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }
+
+/** The most recent non-null [value], so exit animations keep their content. */
+@Composable
+private fun <T : Any> rememberLast(value: T?): T? {
+    val holder = remember { arrayOfNulls<Any>(1) }
+    if (value != null) holder[0] = value
+    @Suppress("UNCHECKED_CAST")
+    return holder[0] as T?
+}
+

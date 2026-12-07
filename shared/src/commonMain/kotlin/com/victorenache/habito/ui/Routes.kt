@@ -13,10 +13,11 @@ data class AddHabitRoute(val habitId: Long? = null)
 data class HabitDetailRoute(val habitId: Long)
 
 @Serializable
-object StatsRoute
+object CoachRoute
 
 @Serializable
-object AchievementsRoute
+object StatsRoute
 
+/** Pushed from the Today header; not a tab. */
 @Serializable
 object SettingsRoute

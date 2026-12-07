@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.victorenache.habito.domain.model.Habit
 import kotlinx.coroutines.launch
+import com.victorenache.habito.ui.theme.parseHexColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +53,7 @@ fun HabitActionSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(habit.icon, fontSize = 20.sp)
+                HabitIconView(key = habit.icon, tint = parseHexColor(habit.colorHex))
                 Text(habit.name, style = MaterialTheme.typography.titleMedium)
             }
 

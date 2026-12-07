@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.victorenache.habito.domain.model.HabitFrequencyType
 import com.victorenache.habito.domain.repository.HabitRepository
+import com.victorenache.habito.domain.repository.SettingsRepository
 import com.victorenache.habito.domain.usecase.StreakCalculator
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +23,7 @@ import kotlin.time.Clock
 class HabitDetailViewModel(
     private val repository: HabitRepository,
     private val streakCalculator: StreakCalculator,
+    private val settingsRepository: SettingsRepository,
     private val habitId: Long
 ) : ViewModel() {
 
@@ -36,14 +38,15 @@ class HabitDetailViewModel(
         viewModelScope.launch {
             combine(
                 repository.observeHabit(habitId),
-                repository.observeEntries(habitId)
-            ) { habit, entries ->
-                habit to entries
-            }.collect { (habit, entries) ->
+                repository.observeEntries(habitId),
+                settingsRepository.settings
+            ) { habit, entries, settings ->
+                Triple(habit, entries, settings.weekStartsOn)
+            }.collect { (habit, entries, weekStartsOn) ->
                 if (habit == null) return@collect
 
                 val today = todayEpochDay()
-                val weekStart = streakCalculator.startOfWeek(today)
+                val weekStart = streakCalculator.startOfWeek(today, weekStartsOn)
                 val thisWeek = entries.filter { it.epochDay in weekStart..today }
 
                 val weekDone = when (habit.frequencyType) {
@@ -66,10 +69,12 @@ class HabitDetailViewModel(
                         stats = streakCalculator.calculate(
                             habit = habit,
                             entries = entries,
-                            today = today
+                            today = today,
+                            weekStartsOn = weekStartsOn
                         ),
                         weekDone = weekDone,
-                        weekTarget = weekTarget
+                        weekTarget = weekTarget,
+                        weekStartsOn = weekStartsOn
                     )
                 }
             }

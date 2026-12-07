@@ -14,7 +14,7 @@ data class HabitEntity(
 
     val name: String,
 
-    // Emoji shown next to the habit, e.g. "📖".
+    // Icon key from HabitIconKeys, e.g. "book". Older rows may hold an emoji; the mapper converts it.
     val icon: String,
 
     val colorHex: String,

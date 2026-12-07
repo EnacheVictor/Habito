@@ -14,9 +14,3 @@ val HabitColors = listOf(
     "#ED93B1", // rose
     "#B4B2A9"  // stone
 )
-
-/** Emoji suggestions covering the usual habit categories. */
-val HabitIcons = listOf(
-    "🏃", "💪", "🧘", "💧", "📖", "✍️", "🎧", "🌱",
-    "🛏️", "🥗", "🧹", "💊", "☀️", "🎯", "🧠", "💬"
-)

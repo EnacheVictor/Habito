@@ -35,6 +35,8 @@ class AddHabitViewModel(
                     colorHex = habit.colorHex,
                     frequencyType = habit.frequencyType,
                     targetCount = habit.targetCount,
+                    reminderEnabled = habit.reminderEnabled,
+                    reminderTimes = habit.reminderTimes.distinct().sorted(),
                     isEditing = true
                 )
             }
@@ -73,6 +75,8 @@ class AddHabitViewModel(
                         colorHex = state.colorHex,
                         frequencyType = state.frequencyType,
                         targetCount = state.targetCount,
+                        reminderEnabled = state.reminderEnabled,
+                        reminderTimes = state.reminderTimes,
                         createdAt = Clock.System.now().toEpochMilliseconds()
                     )
                 )
@@ -85,11 +89,41 @@ class AddHabitViewModel(
                         icon = state.icon,
                         colorHex = state.colorHex,
                         frequencyType = state.frequencyType,
-                        targetCount = state.targetCount
+                        targetCount = state.targetCount,
+                        reminderEnabled = state.reminderEnabled,
+                        reminderTimes = state.reminderTimes
                     )
                 )
             }
             _uiState.update { it.copy(isSaved = true) }
+        }
+    }
+
+    /** Turning reminders on for the first time starts with 09:00. */
+    fun onReminderToggle(enabled: Boolean) {
+        _uiState.update {
+            val times = if (enabled && it.reminderTimes.isEmpty()) {
+                listOf(AddHabitUiState.DEFAULT_REMINDER_MINUTES)
+            } else {
+                it.reminderTimes
+            }
+            it.copy(reminderEnabled = enabled, reminderTimes = times)
+        }
+    }
+
+    /** Adds a time unless it's a duplicate or the limit is reached. */
+    fun onAddReminderTime(minutes: Int) {
+        _uiState.update {
+            if (!it.canAddReminder || minutes in it.reminderTimes) it
+            else it.copy(reminderTimes = (it.reminderTimes + minutes).sorted())
+        }
+    }
+
+    /** Removing the last time turns reminders off. */
+    fun onRemoveReminderTime(minutes: Int) {
+        _uiState.update {
+            val times = it.reminderTimes - minutes
+            it.copy(reminderTimes = times, reminderEnabled = it.reminderEnabled && times.isNotEmpty())
         }
     }
 

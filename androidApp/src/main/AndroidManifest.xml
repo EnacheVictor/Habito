@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Reminders. Exact timing is requested in context, never at app start.
+         USE_EXACT_ALARM is deliberately not used: Play restricts it to alarm and calendar apps. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:name=".HabitoApplication"
         android:allowBackup="true"
@@ -11,13 +17,43 @@
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:exported="true"
-            android:name=".MainActivity">
+            android:name=".MainActivity"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- A reminder alarm fired. Only our own PendingIntents reach it. -->
+        <receiver
+            android:name="com.victorenache.habito.reminders.ReminderAlarmReceiver"
+            android:exported="false" />
+
+        <!-- Smart notifications: morning comeback, weekly recap and the evening check. -->
+        <receiver
+            android:name="com.victorenache.habito.reminders.NotificationCheckReceiver"
+            android:exported="false" />
+
+        <!-- "Done" and "Snooze 1h" notification actions. -->
+        <receiver
+            android:name="com.victorenache.habito.reminders.ReminderActionReceiver"
+            android:exported="false" />
+
+        <!-- Reschedule everything when alarms are lost or their times move. -->
+        <receiver
+            android:name="com.victorenache.habito.reminders.ReminderRescheduleReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

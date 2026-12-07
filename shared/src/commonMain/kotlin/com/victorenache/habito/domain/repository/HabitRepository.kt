@@ -34,4 +34,7 @@ interface HabitRepository {
 
     /** Set the exact count for a habit on a given day. Zero removes the entry. */
     suspend fun setCount(habitId: Long, epochDay: Long, count: Int, timestamp: Long)
+
+    /** Removes every habit and check-in. Reminders must be cancelled first. */
+    suspend fun deleteAll()
 }

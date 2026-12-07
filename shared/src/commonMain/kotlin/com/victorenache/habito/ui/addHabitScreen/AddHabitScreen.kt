@@ -34,6 +34,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,11 +46,28 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.victorenache.habito.domain.model.HabitFrequencyType
 import com.victorenache.habito.ui.components.BackChevron
+import com.victorenache.habito.ui.components.SectionCard
+import com.victorenache.habito.ui.platform.NotificationChannelKind
+import com.victorenache.habito.ui.platform.rememberReminderPermissions
 import com.victorenache.habito.ui.theme.HabitColors
-import com.victorenache.habito.ui.theme.HabitIcons
+import com.victorenache.habito.ui.theme.HabitIcon
+import com.victorenache.habito.ui.theme.InkMuted
+import com.victorenache.habito.ui.components.HabitIconView
+import androidx.compose.ui.graphics.Color
 import com.victorenache.habito.ui.theme.parseHexColor
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
+import com.victorenache.habito.domain.model.Habit
+import com.victorenache.habito.domain.model.HabitStats
+import com.victorenache.habito.ui.components.HabitRowView
+import com.victorenache.habito.ui.home.TodayPresenter
+import com.victorenache.habito.ui.theme.HabitoShapes
+import androidx.compose.material3.Icon
+import habito.shared.generated.resources.Res
+import habito.shared.generated.resources.minus
+import habito.shared.generated.resources.plus
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun AddHabitScreen(
@@ -61,6 +81,24 @@ fun AddHabitScreen(
         if (state.isSaved) onDone()
     }
 
+    // Permissions are asked in context: only when reminders are switched on.
+    val permissions = rememberReminderPermissions()
+    var showExactPrompt by rememberSaveable { mutableStateOf(false) }
+
+    if (showExactPrompt) {
+        ExactTimingDialog(
+            onAllow = {
+                permissions.dismissExactPrompt()
+                permissions.openExactAlarmSettings()
+                showExactPrompt = false
+            },
+            onDecline = {
+                permissions.dismissExactPrompt()
+                showExactPrompt = false
+            }
+        )
+    }
+
     AddHabitContent(
         state = state,
         onNameChange = viewModel::onNameChange,
@@ -68,6 +106,29 @@ fun AddHabitScreen(
         onColorChange = viewModel::onColorChange,
         onFrequencyChange = viewModel::onFrequencyChange,
         onTargetCountChange = viewModel::onTargetCountChange,
+        onReminderToggle = { enabled ->
+            viewModel.onReminderToggle(enabled)
+            if (enabled) {
+                permissions.requestNotifications { granted ->
+                    if (granted && !permissions.exactAlarmsAllowed && !permissions.exactPromptDismissed) {
+                        showExactPrompt = true
+                    }
+                }
+            }
+        },
+        onAddReminderTime = viewModel::onAddReminderTime,
+        onRemoveReminderTime = viewModel::onRemoveReminderTime,
+        reminderNotice = when {
+            !permissions.notificationsGranted -> ReminderNotice.NOTIFICATIONS_OFF
+            NotificationChannelKind.REMINDERS !in permissions.enabledChannels -> ReminderNotice.NOTIFICATIONS_OFF
+            !permissions.exactAlarmsAllowed -> ReminderNotice.MAY_BE_LATE
+            else -> null
+        },
+        onOpenNotificationSettings = {
+            // App-level switch first; otherwise only the Reminders channel is off.
+            if (!permissions.notificationsGranted) permissions.openNotificationSettings()
+            else permissions.openChannelSettings(NotificationChannelKind.REMINDERS)
+        },
         onSave = viewModel::onSave,
         onBack = onDone
     )
@@ -82,10 +143,28 @@ private fun AddHabitContent(
     onColorChange: (String) -> Unit,
     onFrequencyChange: (HabitFrequencyType) -> Unit,
     onTargetCountChange: (Int) -> Unit,
+    onReminderToggle: (Boolean) -> Unit,
+    onAddReminderTime: (Int) -> Unit,
+    onRemoveReminderTime: (Int) -> Unit,
+    reminderNotice: ReminderNotice?,
+    onOpenNotificationSettings: () -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
     val accent = parseHexColor(state.colorHex)
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
+
+    if (showTimePicker) {
+        ReminderTimePickerDialog(
+            initialMinutes = suggestedReminderTime(state.reminderTimes),
+            existingTimes = state.reminderTimes,
+            onConfirm = { minutes ->
+                onAddReminderTime(minutes)
+                showTimePicker = false
+            },
+            onDismiss = { showTimePicker = false }
+        )
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -114,7 +193,7 @@ private fun AddHabitContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = HabitoShapes.Row,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = accent,
                         contentColor = MaterialTheme.colorScheme.background
@@ -163,32 +242,7 @@ private fun AddHabitContent(
             }
 
             SectionCard("Icon") {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HabitIcons.forEach { emoji ->
-                        val selected = state.icon == emoji
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (selected) accent.copy(alpha = 0.22f)
-                                    else MaterialTheme.colorScheme.background
-                                )
-                                .then(
-                                    if (selected)
-                                        Modifier.border(1.5.dp, accent, RoundedCornerShape(12.dp))
-                                    else Modifier
-                                )
-                                .clickable { onIconChange(emoji) },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(emoji, fontSize = 19.sp)
-                        }
-                    }
-                }
+                IconGrid(selected = state.icon, accent = accent, onSelect = onIconChange)
             }
 
             SectionCard("Colour") {
@@ -232,7 +286,7 @@ private fun AddHabitContent(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(HabitoShapes.Control)
                                 .background(
                                     if (selected) accent.copy(alpha = 0.15f)
                                     else MaterialTheme.colorScheme.background
@@ -276,7 +330,7 @@ private fun AddHabitContent(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
-                            StepperButton("−", accent) {
+                            StepperButton(Res.drawable.minus, "Fewer", accent) {
                                 onTargetCountChange(state.targetCount - 1)
                             }
                             Text(
@@ -285,7 +339,7 @@ private fun AddHabitContent(
                                 modifier = Modifier.size(28.dp),
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
-                            StepperButton("+", accent) {
+                            StepperButton(Res.drawable.plus, "More", accent) {
                                 onTargetCountChange(state.targetCount + 1)
                             }
                         }
@@ -293,81 +347,106 @@ private fun AddHabitContent(
                 }
             }
 
+            ReminderSection(
+                state = state,
+                onToggle = onReminderToggle,
+                onAddTime = { showTimePicker = true },
+                onRemoveTime = onRemoveReminderTime,
+                notice = reminderNotice,
+                onOpenNotificationSettings = onOpenNotificationSettings
+            )
+
             Spacer(Modifier.height(8.dp))
         }
     }
 }
 
-/** Live preview of how the habit will appear in the list. */
+/**
+ * Every habit icon in a six-column grid. The selected one sits on a 15%
+ * habit-colour circle and takes the habit colour; the rest stay muted.
+ */
+@Composable
+private fun IconGrid(
+    selected: String,
+    accent: androidx.compose.ui.graphics.Color,
+    onSelect: (String) -> Unit
+) {
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        maxItemsInEachRow = ICON_COLUMNS,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        HabitIcon.keys.forEach { key ->
+            val isSelected = key == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(if (isSelected) accent.copy(alpha = 0.15f) else Color.Transparent)
+                        .clickable { onSelect(key) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    HabitIconView(key = key, tint = if (isSelected) accent else InkMuted)
+                }
+            }
+        }
+    }
+}
+
+private const val ICON_COLUMNS = 6
+
+/**
+ * Live preview: the exact Today row (shared [HabitRowView]) at 0%, as the
+ * habit will first appear. Static: nothing in it reacts to touch.
+ */
 @Composable
 private fun HabitPreview(
     state: AddHabitUiState,
     accent: androidx.compose.ui.graphics.Color
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 14.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .background(accent.copy(alpha = 0.18f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(state.icon, fontSize = 21.sp)
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = state.name.ifBlank { "Your habit" },
-                style = MaterialTheme.typography.titleMedium,
-                color = if (state.name.isBlank())
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                else MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = previewSubtitle(state),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .border(2.dp, accent, CircleShape)
-        )
-    }
-}
-
-@Composable
-private fun SectionCard(
-    label: String,
-    content: @Composable () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        content()
-    }
+    val habit = Habit(
+        id = 0,
+        name = state.name.ifBlank { "Your habit" },
+        icon = state.icon,
+        colorHex = state.colorHex,
+        frequencyType = state.frequencyType,
+        targetCount = state.targetCount,
+        reminderEnabled = state.reminderEnabled,
+        reminderTimes = state.reminderTimes,
+        createdAt = 0
+    )
+    val counted = state.frequencyType == HabitFrequencyType.TIMES_PER_DAY ||
+        state.frequencyType == HabitFrequencyType.TIMES_PER_WEEK
+    val empty = HabitStats(
+        currentStreak = 0,
+        longestStreak = 0,
+        isCompletedToday = false,
+        currentProgress = 0,
+        targetProgress = if (counted) state.targetCount else 1,
+        completionRate = 0f
+    )
+    HabitRowView(
+        iconKey = habit.icon,
+        name = habit.name,
+        // Minute -1: every reminder is still "next", so the earliest shows, like a fresh day.
+        subtitle = TodayPresenter.subtitle(habit, empty, minutesIntoDay = -1),
+        color = accent,
+        fraction = 0f,
+        doneToday = false,
+        goalMet = false
+    )
 }
 
 @Composable
 private fun StepperButton(
-    symbol: String,
+    icon: DrawableResource,
+    description: String,
     accent: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit
 ) {
@@ -375,11 +454,16 @@ private fun StepperButton(
         modifier = Modifier
             .size(34.dp)
             .clip(CircleShape)
-            .background(accent.copy(alpha = 0.18f))
+            .background(accent.copy(alpha = 0.16f))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Text(symbol, style = MaterialTheme.typography.bodyMedium, color = accent)
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = description,
+            tint = accent,
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -390,9 +474,13 @@ private fun labelFor(type: HabitFrequencyType): String = when (type) {
     HabitFrequencyType.SPECIFIC_DAYS -> "On selected days"
 }
 
-private fun previewSubtitle(state: AddHabitUiState): String = when (state.frequencyType) {
-    HabitFrequencyType.DAILY -> "Every day"
-    HabitFrequencyType.TIMES_PER_DAY -> "${state.targetCount}× per day"
-    HabitFrequencyType.TIMES_PER_WEEK -> "${state.targetCount}× per week"
-    HabitFrequencyType.SPECIFIC_DAYS -> "On selected days"
+
+/** 09:00 for the first reminder, otherwise an hour after the latest one. */
+private fun suggestedReminderTime(times: List<Int>): Int {
+    if (times.isEmpty()) return AddHabitUiState.DEFAULT_REMINDER_MINUTES
+    var candidate = (times.max() + 60) % MINUTES_PER_DAY
+    while (candidate in times) candidate = (candidate + 60) % MINUTES_PER_DAY
+    return candidate
 }
+
+private const val MINUTES_PER_DAY = 24 * 60

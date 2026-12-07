@@ -27,6 +27,10 @@ interface HabitDao {
     @Query("SELECT * FROM habits WHERE isArchived = 1 ORDER BY createdAt DESC")
     fun observeArchived(): Flow<List<HabitEntity>>
 
+    /** Every habit, archived included. Their entries go with them (ON DELETE CASCADE). */
+    @Query("DELETE FROM habits")
+    suspend fun deleteAll()
+
     @Query("SELECT * FROM habits WHERE id = :habitId ")
     fun observeById(habitId: Long): Flow<HabitEntity?>
 }

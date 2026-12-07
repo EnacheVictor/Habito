@@ -19,7 +19,7 @@ class StreakCalculatorTest {
     ) = Habit(
         id = 1,
         name = "Test",
-        icon = "✅",
+        icon = "target",
         colorHex = "#000000",
         frequencyType = type,
         targetCount = target,
